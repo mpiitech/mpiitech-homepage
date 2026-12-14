@@ -125,6 +125,7 @@ export async function savePathways(input: unknown) {
 const lines = (each: number) => z.array(z.string().trim().max(each)).max(30).transform(list => list.filter(Boolean));
 const jobSchema = z.object({
   kind: z.enum(['job', 'internship']), deadline: z.string().trim().refine(v => !v || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Choose a valid date'),
+  opens: z.string().trim().refine(v => !v || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Choose a valid date'), announce: z.boolean(), announcement: text(240),
   id: z.string().trim().regex(/^[a-z0-9-]{1,80}$/), title: required(120), summary: required(300), image: link, imageAlt: text(200), open: z.boolean(),
   location: text(120), benefits: lines(120), about: text(1200), overview: text(1200), responsibilities: lines(300), requirements: lines(300)
 });
@@ -133,6 +134,7 @@ const careersSchema = z.object({
   jobs: z.array(jobSchema).max(40).superRefine((items, ctx) => {
     const titles = new Set<string>(); const ids = new Set<string>();
     items.forEach((j, i) => {
+      if (j.opens && j.deadline && j.opens > j.deadline) ctx.addIssue({ code: 'custom', message: `“${j.title}” opens after it closes. Check its dates.`, path: [i, 'opens'] });
       if (titles.has(j.title.toLowerCase())) ctx.addIssue({ code: 'custom', message: `Two roles are called “${j.title}”. Each title must be unique.`, path: [i, 'title'] });
       if (ids.has(j.id)) ctx.addIssue({ code: 'custom', message: 'Duplicate role id.', path: [i, 'id'] });
       titles.add(j.title.toLowerCase()); ids.add(j.id);

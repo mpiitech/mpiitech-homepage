@@ -221,6 +221,8 @@ const post = (payload, origin = 'http://localhost:3000') => POST(new Request('ht
   assert.equal(jobIsOpen({ open: true, deadline: '' }), true); assert.equal(jobIsOpen({ open: false, deadline: '' }), false);
   assert.equal(jobIsOpen({ open: true, deadline: '2026-12-25' }, new Date('2026-12-25T22:30:00Z')), true); // still the 25th in Lagos (UTC+1 → 23:30)
   assert.equal(jobIsOpen({ open: true, deadline: '2026-12-25' }, new Date('2026-12-25T23:30:00Z')), false); // 00:30 on the 26th in Lagos
+  assert.equal(jobIsOpen({ open: true, opens: '2099-01-01', deadline: '' }), false); assert.equal(jobIsOpen({ open: true, opens: '2020-01-01', deadline: '2099-01-01' }), true); assert.equal(jobIsOpen({ open: true, opens: '2026-12-26', deadline: '' }, new Date('2026-12-25T22:30:00Z')), false); // opens on the 26th, Lagos time
+  assert.equal(DC.careers.jobs[0].announce, true); assert.ok(DC.careers.jobs.filter(j => j.kind === 'job').every(j => !j.announce)); // only the internship announces by default
   const olderSite = normaliseContent({ careers: { ...DC.careers, jobs: DC.careers.jobs.filter(j => j.kind === 'job'), known: undefined } }).careers;
   assert.equal(olderSite.jobs[0].id, 'paid-internship-programme'); assert.equal(olderSite.jobs.length, 6); // added once for a site that saved earlier
   const removed = normaliseContent({ careers: { ...DC.careers, jobs: DC.careers.jobs.filter(j => j.kind === 'job'), known: [...LEGACY_JOB_IDS, 'paid-internship-programme'] } }).careers;

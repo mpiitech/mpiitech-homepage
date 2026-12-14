@@ -5,7 +5,8 @@ import { HireSection } from '@/components/hire';
 import PathwayCard from '@/components/pathway-card';
 import StartCard from '@/components/start-card';
 import { ArrowIcon } from '@/components/illustrations';
-import { portalPage } from '@/lib/content';
+import Link from 'next/link';
+import { daysUntil, formatDeadline, jobIsOpen, portalPage } from '@/lib/content';
 import { organisationJsonLd, pageMetadata } from '@/lib/seo';
 import { getContent } from '@/lib/site';
 
@@ -30,12 +31,22 @@ export default async function Home() {
   const featured = pathways.filter(p => p.featured);
   const others = pathways.filter(p => !p.featured);
   const jsonLd = organisationJsonLd(content);
+  // A role the admin chose to announce shows as a banner while it is open, and goes away by itself when applications close.
+  const announced = content.careers.jobs.find(j => j.announce && jobIsOpen(j));
+  const left = announced?.deadline ? daysUntil(announced.deadline) : null;
   const faqs = [
     ['Can I start as a beginner?', 'Yes. Digital Foundations is designed for beginners and secondary school students. You can request an update when the next intake is available.'],
     ['Where can I find fees and start dates?', 'Check the application portal for current fees, schedules, and available intakes, or contact the center using the contact page.'],
     ['How do I access my existing account?', portal ? 'Use the portal sign-in button above to access your existing account.' : 'Contact the center team for the current learner portal link and help accessing your account.']
   ];
   return <main id="home">
+{announced && <aside className="announce" aria-label="Announcement"><div className="wrap announce-row">
+  <span className="announce-badge">Applications open</span>
+  {announced.announcement
+    ? <p>{announced.announcement}</p>
+    : <p><b>{announced.title}</b>{announced.kind === 'internship' ? ' for students' : ': now hiring'}{announced.deadline && <> · apply by <b>{formatDeadline(announced.deadline)}</b>{left !== null && <span className="announce-left"> ({left === 0 ? 'last day' : left === 1 ? '1 day left' : `${left} days left`})</span>}</>}</p>}
+  <Link className="announce-link" href={`/careers/${announced.id}#apply`}>Apply now<span aria-hidden="true"> →</span></Link>
+</div></aside>}
 {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }}/>}
 <section className="hero"><div className="wrap hero-grid"><div><span className="eyebrow">Modakeke, Osun State, Nigeria</span><h1>Learn digital skills.<br/><em>Build your<br/>next chapter.</em></h1><p>From your first computer lesson to a career in technology. Learn, practise, and grow at {branding.siteName}. A training space for learners, schools, and organisations.</p><div className="actions"><a className="pill-button" href={portalPage('/apply')}>Apply for a programme<span className="pill-arrow"><ArrowIcon/></span></a><a className="ghost-button" href="#programmes">Explore programmes</a></div><small>For students, aspiring professionals, and our community.</small></div>
 <figure className="hero-photo">{/* eslint-disable-next-line @next/next/no-img-element -- hero can be any uploaded image */}<img src={branding.heroImageUrl} alt={branding.heroImageAlt} fetchPriority="high"/>{(branding.heroCaption || branding.heroCaptionLabel) && <figcaption><strong>{branding.heroCaption}</strong><span>{branding.heroCaptionLabel}</span></figcaption>}</figure></div></section>

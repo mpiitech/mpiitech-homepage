@@ -147,6 +147,8 @@ export type JobKind = 'job' | 'internship';
 export type Job = {
   /** `internship` roles use the internship application form and their own inbox. `deadline` (YYYY-MM-DD, optional) closes the role automatically after that day. */
   kind: JobKind; deadline: string;
+  /** Optional day applications open (YYYY-MM-DD); `announce` puts a banner on the home page while the role is open, with `announcement` replacing the automatic wording. */
+  opens: string; announce: boolean; announcement: string;
   id: string; title: string; summary: string; image: string; imageAlt: string; open: boolean;
   location: string; benefits: string[]; about: string; overview: string; responsibilities: string[]; requirements: string[];
 };
@@ -413,7 +415,7 @@ export const DEFAULT_CONTENT: SiteContent = {
     closedNote: 'There are no open roles at the moment. Please check back soon, or contact us to let us know you’re interested.',
     jobs: [
       {
-        kind: 'internship', deadline: '2026-12-25', id: 'paid-internship-programme', title: 'Paid Internship Programme', open: true,
+        kind: 'internship', deadline: '2026-12-25', opens: '', announce: true, announcement: '', id: 'paid-internship-programme', title: 'Paid Internship Programme', open: true,
         summary: 'Students: gain practical experience supporting technology education and innovation at the MPIITECH Hub. Selected interns receive stipends.',
         image: '/careers/internship.jpg', imageAlt: 'Three students smiling and working together on a laptop in the MPIITECH computer lab',
         location: 'MPIITECH Hub, Modakeke, Osun State',
@@ -424,7 +426,7 @@ export const DEFAULT_CONTENT: SiteContent = {
         requirements: ['A current student: undergraduate, postgraduate or other.', 'Relevant digital, technical, creative or administrative skills.', 'Able to take part on site at the MPIITECH Hub on Fridays, Saturdays and Sundays (at least two of the three days).', 'Willing to behave professionally and respectfully, especially with students, and to follow our safeguarding and conduct rules.']
       },
       {
-        kind: 'job', deadline: '', id: 'program-coordinator', title: 'Program Coordinator', open: true,
+        kind: 'job', deadline: '', opens: '', announce: false, announcement: '', id: 'program-coordinator', title: 'Program Coordinator', open: true,
         summary: 'Strategic leader overseeing programs, operations, teams, efficiency, and organizational growth.',
         image: '/careers/program-coordinator.jpg', imageAlt: 'Colleagues reviewing work together at computers',
         location: 'Modakeke, Osun State',
@@ -435,7 +437,7 @@ export const DEFAULT_CONTENT: SiteContent = {
         requirements: ['Bachelor’s degree or equivalent experience in a relevant field.', 'Minimum of 3 years experience in operations or program management.', 'Strong leadership and organizational skills.', 'Excellent communication and coordination abilities.']
       },
       {
-        kind: 'job', deadline: '', id: 'it-facility-technician', title: 'IT / Facility Technician', open: true,
+        kind: 'job', deadline: '', opens: '', announce: false, announcement: '', id: 'it-facility-technician', title: 'IT / Facility Technician', open: true,
         summary: 'Maintains IT systems and facilities ensuring smooth, reliable operations daily.',
         image: '/careers/it-facility-technician.jpg', imageAlt: 'A technician repairing a computer motherboard',
         location: 'Modakeke, Osun State',
@@ -446,7 +448,7 @@ export const DEFAULT_CONTENT: SiteContent = {
         requirements: ['Diploma or degree in IT, Computer Science, or related field.', 'Experience with networking, hardware, and troubleshooting.', 'Strong problem-solving skills.', 'Basic knowledge of security systems is an advantage.']
       },
       {
-        kind: 'job', deadline: '', id: 'computer-instructor', title: 'Computer Instructor', open: true,
+        kind: 'job', deadline: '', opens: '', announce: false, announcement: '', id: 'computer-instructor', title: 'Computer Instructor', open: true,
         summary: 'Teaches computer skills, guides students, builds practical digital knowledge daily.',
         image: '/careers/computer-instructor.jpg', imageAlt: 'An instructor helping students at a computer',
         location: 'Modakeke, Osun State',
@@ -457,7 +459,7 @@ export const DEFAULT_CONTENT: SiteContent = {
         requirements: ['Strong proficiency in computer applications.', 'Previous teaching or training experience is preferred.', 'Excellent communication and presentation skills.']
       },
       {
-        kind: 'job', deadline: '', id: 'security-guard', title: 'Security Guard', open: true,
+        kind: 'job', deadline: '', opens: '', announce: false, announcement: '', id: 'security-guard', title: 'Security Guard', open: true,
         summary: 'Ensure facility safety by monitoring premises and managing access control.',
         image: '/careers/security-guard.jpg', imageAlt: 'A security guard in a high-visibility vest',
         location: 'Modakeke, Osun State',
@@ -468,7 +470,7 @@ export const DEFAULT_CONTENT: SiteContent = {
         requirements: ['Alert, reliable and disciplined.', 'Previous security experience is an advantage.', 'Good communication skills.']
       },
       {
-        kind: 'job', deadline: '', id: 'custodian-facility-support', title: 'Custodian (Facility Support)', open: true,
+        kind: 'job', deadline: '', opens: '', announce: false, announcement: '', id: 'custodian-facility-support', title: 'Custodian (Facility Support)', open: true,
         summary: 'Maintains cleanliness, supports facility operations, ensures safe environment daily.',
         image: '/careers/custodian.jpg', imageAlt: 'A custodian mopping a corridor',
         location: 'Modakeke, Osun State',
@@ -488,8 +490,11 @@ export const LEGACY_JOB_IDS = ['program-coordinator', 'it-facility-technician', 
 /** Today's date in Lagos as YYYY-MM-DD. */
 export const todayInLagos = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(now);
 
-/** A role takes applications while it is switched on and its deadline (if any) has not passed. A role closes at the end of its deadline day, Lagos time. */
-export const jobIsOpen = (job: Pick<Job, 'open' | 'deadline'>, now = new Date()) => job.open && (!job.deadline || todayInLagos(now) <= job.deadline);
+/** A role takes applications while it is switched on, its opening day (if any) has come and its deadline (if any) has not passed. Days are Lagos time; a role closes at the end of its deadline day. */
+export const jobIsOpen = (job: Pick<Job, 'open' | 'deadline'> & { opens?: string }, now = new Date()) => job.open && (!job.opens || todayInLagos(now) >= job.opens) && (!job.deadline || todayInLagos(now) <= job.deadline);
+
+/** Whole days from today (Lagos) until a YYYY-MM-DD date; 0 on the day itself. */
+export const daysUntil = (day: string, now = new Date()) => Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${todayInLagos(now)}T00:00:00Z`)) / 86_400_000);
 
 export function formatDeadline(day: string) {
   const date = new Date(`${day}T12:00:00Z`);
