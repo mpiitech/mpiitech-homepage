@@ -1,8 +1,8 @@
 'use client';
 import { useState } from 'react';
-import type { Careers, Job } from '@/lib/content';
+import { jobIsOpen, type Careers, type Job, type JobKind } from '@/lib/content';
 import { saveCareers } from '../../actions';
-import { ImageField, SaveBar, TextArea, TextField, Toggle, newKey, useEditor } from '../../ui';
+import { ImageField, SaveBar, SelectField, TextArea, TextField, Toggle, newKey, useEditor } from '../../ui';
 
 const asLines = (list: string[]) => list.join('\n');
 const fromLines = (text: string) => text.split('\n');
@@ -19,7 +19,7 @@ export default function CareersEditor({ initial }: { initial: Careers }) {
   };
   const add = () => {
     const id = newKey('role');
-    setValue(v => ({ ...v, jobs: [...v.jobs, { id, title: '', summary: '', image: '', imageAlt: '', open: true, location: 'Modakeke, Osun State', benefits: [], about: '', overview: '', responsibilities: [], requirements: [] }] }));
+    setValue(v => ({ ...v, jobs: [...v.jobs, { kind: 'job' as JobKind, deadline: '', id, title: '', summary: '', image: '', imageAlt: '', open: true, location: 'Modakeke, Osun State', benefits: [], about: '', overview: '', responsibilities: [], requirements: [] }] }));
     setOpen(id);
   };
   return <>
@@ -43,13 +43,15 @@ export default function CareersEditor({ initial }: { initial: Careers }) {
             <button className="icon-btn" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>▲</button>
             <button className="icon-btn" aria-label="Move down" disabled={i === c.jobs.length - 1} onClick={() => move(i, 1)}>▼</button>
           </div>
-          <div style={{ flex: 1, minWidth: 0 }}><b>{j.title || 'New role'}</b><div className="small muted">{j.open ? 'Accepting applications' : 'Closed'}{j.location && ` · ${j.location}`}</div></div>
+          <div style={{ flex: 1, minWidth: 0 }}><b>{j.title || 'New role'}</b><div className="small muted">{j.kind === 'internship' ? 'Paid internship · ' : ''}{jobIsOpen(j) ? 'Accepting applications' : j.open && j.deadline ? 'Closed: deadline passed' : 'Closed'}{j.deadline && jobIsOpen(j) ? ` until ${j.deadline}` : ''}{j.location && ` · ${j.location}`}</div></div>
           <Toggle label="Accepting applications" checked={j.open} onChange={open => set(j.id, { open })}/>
           <button className="btn ghost sm" onClick={() => setOpen(isOpen ? null : j.id)} aria-expanded={isOpen}>{isOpen ? 'Close' : 'Edit'}</button>
           <button className="btn danger sm" onClick={() => remove(j)}>Remove</button>
         </div>
         {isOpen && <div className="list-body"><div className="grid2">
           <TextField label="Job title" value={j.title} max={120} onChange={title => set(j.id, { title })} hint="Also appears in the application form and in notification emails."/>
+          <SelectField label="Type" value={j.kind} options={[['job', 'Job (staff role)'], ['internship', 'Paid internship (student form)']]} onChange={kind => set(j.id, { kind: kind as JobKind })} hint="Jobs use the job application form. Internships ask about school, skills and availability, and have their own inbox."/>
+          <TextField label="Applications close on (optional)" type="date" value={j.deadline} onChange={deadline => set(j.id, { deadline })} hint="The role closes by itself at the end of this day, Nigerian time. Leave empty for no deadline."/>
           <TextField label="Location" value={j.location} max={120} onChange={location => set(j.id, { location })}/>
           <TextArea className="span2" label="Short summary (shown on the card)" rows={2} value={j.summary} max={300} onChange={summary => set(j.id, { summary })}/>
           <ImageField className="span2" label="Picture" value={j.image} onChange={image => set(j.id, { image })} cover hint="Shown on the role’s card. A landscape photo, at least 800 px wide, works best."/>

@@ -10,7 +10,7 @@ export const metadata = { title: 'Email & delivery log' };
 const PAGE_SIZE = 30;
 const STATUS: Record<string, [string, string]> = { sent: ['Accepted', 'green'], failed: ['Failed', 'red'], not_configured: ['Not configured', 'amber'] };
 const EVENT: Record<string, string> = { delivered: 'green', opened: 'green', clicked: 'green', sent: 'blue', queued: 'blue', scheduled: 'blue', delivery_delayed: 'amber', bounced: 'red', complained: 'red', failed: 'red', suppressed: 'red', canceled: '' };
-const KIND: Record<string, string> = { enquiry: 'Center hire', contact: 'Contact', programme: 'Programme', newsletter: 'Newsletter', test: 'Test', 'enquiry-autoreply': 'Auto-reply', 'contact-autoreply': 'Auto-reply', 'programme-autoreply': 'Programme confirmation', 'newsletter-autoreply': 'Newsletter confirmation', 'programme-notice': 'Programme announcement', 'programme-notice-test': 'Announcement test', career: 'Job application', 'career-autoreply': 'Application confirmation' };
+const KIND: Record<string, string> = { enquiry: 'Center hire', contact: 'Contact', programme: 'Programme', newsletter: 'Newsletter', test: 'Test', 'enquiry-autoreply': 'Auto-reply', 'contact-autoreply': 'Auto-reply', 'programme-autoreply': 'Programme confirmation', 'newsletter-autoreply': 'Newsletter confirmation', 'programme-notice': 'Programme announcement', 'programme-notice-test': 'Announcement test', career: 'Job application', 'career-autoreply': 'Application confirmation', internship: 'Internship application', 'internship-autoreply': 'Internship confirmation' };
 
 export default async function EmailPage({ searchParams }: { searchParams: Promise<{ status?: string; page?: string }> }) {
   const sp = await searchParams;

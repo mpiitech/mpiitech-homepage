@@ -17,6 +17,7 @@ const groups: { title: string; links: { href: string; label: string; count?: str
     { href: '/admin/submissions?form=contact', label: 'Contact messages', count: 'contact' },
     { href: '/admin/submissions?form=programme', label: 'Programme interest', count: 'programme' },
     { href: '/admin/submissions?form=career', label: 'Job applications', count: 'career' },
+    { href: '/admin/submissions?form=internship', label: 'Internship applications', count: 'internship' },
     { href: '/admin/submissions?form=newsletter', label: 'Newsletter', count: 'newsletter' }
   ] },
   { title: 'Settings', links: [

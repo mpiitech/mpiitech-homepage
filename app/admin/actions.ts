@@ -6,7 +6,7 @@ import { z } from 'zod';
 import {
   SESSION_COOKIE, UnauthorisedError, checkCredentials, clearLoginAttempts, createSessionValue, loginRateLimited, requireAdmin, adminConfigured
 } from '@/lib/auth';
-import { PATHWAY_ART, PATHWAY_COLORS, SKILL_ICONS, applyLink, fillTemplate, slugify, splitList, type ContentKey, type SiteContent } from '@/lib/content';
+import { DEFAULT_CONTENT, LEGACY_JOB_IDS, PATHWAY_ART, PATHWAY_COLORS, SKILL_ICONS, applyLink, fillTemplate, slugify, splitList, type ContentKey, type SiteContent } from '@/lib/content';
 import { getEmailConfig, isEmail, refreshDeliveryStatus, sendBulk, sendEmail } from '@/lib/email';
 import { absoluteUrl } from '@/lib/seo';
 import { r2Config, remove as r2Remove } from '@/lib/r2';
@@ -124,6 +124,7 @@ export async function savePathways(input: unknown) {
 /* ---------- Careers ---------- */
 const lines = (each: number) => z.array(z.string().trim().max(each)).max(30).transform(list => list.filter(Boolean));
 const jobSchema = z.object({
+  kind: z.enum(['job', 'internship']), deadline: z.string().trim().refine(v => !v || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Choose a valid date'),
   id: z.string().trim().regex(/^[a-z0-9-]{1,80}$/), title: required(120), summary: required(300), image: link, imageAlt: text(200), open: z.boolean(),
   location: text(120), benefits: lines(120), about: text(1200), overview: text(1200), responsibilities: lines(300), requirements: lines(300)
 });
@@ -149,7 +150,9 @@ export async function saveCareers(input: unknown) {
       while (taken.has(id)) id = `${base}-${n++}`;
       taken.add(id); return { ...j, id };
     });
-    await saveSection('careers', { ...careers, jobs });
+    const current = (await loadContent()).careers;
+    const known = [...new Set([...current.known, ...LEGACY_JOB_IDS, ...DEFAULT_CONTENT.careers.jobs.map(j => j.id)])];
+    await saveSection('careers', { ...careers, jobs, known });
   });
 }
 
@@ -252,7 +255,7 @@ export async function clearEmailLog() {
 
 /* ---------- Subscriber emails ---------- */
 const templateSchema = z.object({ enabled: z.boolean(), subject: text(200), body: text(5000) });
-const messagesSchema = z.object({ programmeConfirm: templateSchema, newsletterConfirm: templateSchema, programmeNotice: templateSchema, applicationConfirm: templateSchema });
+const messagesSchema = z.object({ programmeConfirm: templateSchema, newsletterConfirm: templateSchema, programmeNotice: templateSchema, applicationConfirm: templateSchema, internshipConfirm: templateSchema });
 export async function saveMessages(input: unknown) {
   return guarded(async () => { await saveSection('messages', messagesSchema.parse(input)); });
 }
@@ -307,7 +310,7 @@ export async function deleteSubmissions(ids: string[]) {
     const fileIds: string[] = []; const r2Keys: string[] = [];
     for (const id of list) {
       const s = await store().getSubmission(id);
-      if (s?.form === 'career') for (const f of s.fields) if ((f.key === 'photo' || f.key === 'resume') && f.value) (f.value.startsWith('applicants/') ? r2Keys : fileIds).push(f.value);
+      if (s?.form === 'career' || s?.form === 'internship') for (const f of s.fields) if ((f.key === 'photo' || f.key === 'resume') && f.value) (f.value.startsWith('applicants/') ? r2Keys : fileIds).push(f.value);
     }
     const bucket = r2Config();
     if (r2Keys.length) {

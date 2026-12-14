@@ -2,7 +2,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { Submission, SubmissionStatus } from '@/lib/store';
 import { deleteSubmissions, updateSubmission } from '../../actions';
-import { STATUS_LABELS, applicantFileUrl, formatDate, statusesFor } from '../../format';
+import { applicantFileUrl, formatDate, isApplication, statusLabel, statusesFor } from '../../format';
 import { Status, useAction } from '../../ui';
 
 const statusClass: Record<string, string> = { new: 'orange', in_progress: 'blue', notified: 'green', closed: 'green', spam: 'red', under_review: 'blue', interviewed: 'amber', on_hold: '', hired: 'green', rejected: 'red' };
@@ -20,7 +20,7 @@ export default function SubmissionsTable({ items, openId, simple, form }: { item
   const markSelected = (status: SubmissionStatus) => action.run(async () => {
     for (const id of selected) { const result = await updateSubmission(id, { status }); if (!result.ok) return result; }
     setSelected(new Set());
-    return { ok: true, message: `Marked ${selected.size} as ${STATUS_LABELS[status].toLowerCase()}.` };
+    return { ok: true, message: `Marked ${selected.size} as ${statusLabel(form, status).toLowerCase()}.` };
   });
   // Previous / Next while reviewing: open the neighbouring applicant and bring it into view.
   const go = (by: number) => {
@@ -32,7 +32,7 @@ export default function SubmissionsTable({ items, openId, simple, form }: { item
     <Status status={action.status}/>
     {selected.size > 0 && <div className="row" style={{ marginBottom: 10 }}>
       <b>{selected.size} selected</b>
-      {form === 'career'
+      {isApplication(form)
         ? <>
           <button className="btn ghost sm" disabled={action.busy} onClick={() => markSelected('under_review')}>Under review</button>
           <button className="btn ghost sm" disabled={action.busy} onClick={() => markSelected('rejected')}>Rejected</button>
@@ -52,7 +52,7 @@ export default function SubmissionsTable({ items, openId, simple, form }: { item
           <td style={{ whiteSpace: 'nowrap' }}>{formatDate(s.createdAt)}</td>
           <td>{simple ? s.email : <><b>{s.name || '—'}</b><div className="small muted">{s.email}</div></>}</td>
           <td>{s.summary || '—'}</td>
-          <td><div className="row" style={{ gap: 6 }}><span className={`badge ${statusClass[s.status] ?? ''}`}>{STATUS_LABELS[s.status] ?? s.status}</span>{s.emailStatus !== 'sent' && emailBadge(s.emailStatus)}</div></td>
+          <td><div className="row" style={{ gap: 6 }}><span className={`badge ${statusClass[s.status] ?? ''}`}>{statusLabel(s.form, s.status)}</span>{s.emailStatus !== 'sent' && emailBadge(s.emailStatus)}</div></td>
         </tr>
         {open === s.id && <tr><td colSpan={5} className="detail"><Detail s={s} nav={{ index: items.findIndex(i => i.id === s.id), total: items.length, go }}/></td></tr>}
       </Fragment>)}</tbody>
@@ -81,7 +81,8 @@ function PhotoThumb({ src, name }: { src: string; name: string }) {
 function Detail({ s, nav }: { s: Submission; nav: Nav }) {
   const [notes, setNotes] = useState(s.notes);
   const action = useAction();
-  const career = s.form === 'career';
+  const career = isApplication(s.form);
+  const intern = s.form === 'internship';
   const reply = `mailto:${encodeURIComponent(s.email)}?subject=${encodeURIComponent(career ? `Your application for ${s.summary} at MPIITECH` : `Re: your ${s.form === 'enquiry' ? 'center hire enquiry' : 'message'} to MPIITECH`)}`;
   const value = (key: string) => s.fields.find(f => f.key === key)?.value ?? '';
   const phone = value('phone').replace(/[^\d]/g, '');
@@ -101,9 +102,9 @@ function Detail({ s, nav }: { s: Submission; nav: Nav }) {
       <button className="btn ghost sm" disabled={nav.index >= nav.total - 1} onClick={() => nav.go(1)}>Next →</button>
     </div>}
     {career && <div className="applicant">
-      {value('photo') ? <PhotoThumb src={applicantFileUrl(value('photo'))} name={s.name}/> : <span className="photo-thumb empty" aria-hidden="true">No photo</span>}
+      {value('photo') ? <PhotoThumb src={applicantFileUrl(value('photo'))} name={s.name}/> : <span className="photo-thumb empty" aria-hidden="true">{intern ? s.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() : 'No photo'}</span>}
       <div className="stack" style={{ gap: 4 }}><b style={{ fontSize: 17 }}>{s.name}</b><span className="muted">Applied for {s.summary}</span>
-        <span className="small"><span className={`badge ${statusClass[s.status] ?? ''}`}>{STATUS_LABELS[s.status] ?? s.status}</span></span></div>
+        <span className="small"><span className={`badge ${statusClass[s.status] ?? ''}`}>{statusLabel(s.form, s.status)}</span></span></div>
     </div>}
     <dl className="kv">{s.fields.filter(f => f.key !== 'photo' && f.key !== 'resume').map(f => <Fragment key={f.key}><dt>{f.label}</dt><dd>{f.value || <span className="muted">Not provided</span>}</dd></Fragment>)}
       <dt>Email notification</dt><dd>{emailBadge(s.emailStatus) ?? '—'}</dd>
@@ -114,13 +115,13 @@ function Detail({ s, nav }: { s: Submission; nav: Nav }) {
       <span className="spacer"/>
       {!career && <label className="row small"><b>Status</b>
         <select className="input" style={{ width: 150 }} value={s.status} disabled={action.busy} onChange={e => action.run(() => updateSubmission(s.id, { status: e.target.value as SubmissionStatus }))}>
-          {statusesFor(s.form).map(k => <option key={k} value={k}>{STATUS_LABELS[k]}</option>)}
+          {statusesFor(s.form).map(k => <option key={k} value={k}>{statusLabel(s.form, k)}</option>)}
         </select>
       </label>}
     </div>
     {career && <div className="stack" style={{ gap: 8 }}><b className="small">Update status with one click</b>
-      <div className="row" style={{ gap: 8 }}>{statusesFor('career').filter(k => k !== 'new' && k !== 'spam').map(k => <button key={k} className={`btn sm status-btn ${k}`} aria-pressed={s.status === k} disabled={action.busy} onClick={() => action.run(() => updateSubmission(s.id, { status: k as SubmissionStatus }))}>{STATUS_LABELS[k]}</button>)}</div>
-      <span className="small muted">Now: <b>{STATUS_LABELS[s.status] ?? s.status}</b>. Applicants are not emailed when you change their status.</span></div>}
+      <div className="row" style={{ gap: 8 }}>{statusesFor(s.form).filter(k => k !== 'new' && k !== 'spam').map(k => <button key={k} className={`btn sm status-btn ${k}`} aria-pressed={s.status === k} disabled={action.busy} onClick={() => action.run(() => updateSubmission(s.id, { status: k as SubmissionStatus }))}>{statusLabel(s.form, k)}</button>)}</div>
+      <span className="small muted">Now: <b>{statusLabel(s.form, s.status)}</b>. Applicants are not emailed when you change their status.</span></div>}
     <label className="f"><span>Internal notes</span><textarea rows={3} value={notes} maxLength={5000} onChange={e => setNotes(e.target.value)} placeholder="Only visible to admins, e.g. “Called on Monday, sent price list.”"/></label>
     <div className="row">
       <button className="btn ghost sm" disabled={action.busy || notes === s.notes} onClick={() => action.run(() => updateSubmission(s.id, { notes }))}>Save notes</button>
@@ -134,11 +135,11 @@ function Detail({ s, nav }: { s: Submission; nav: Nav }) {
   return <div className="review">
     {main}
     <div className="resume-view">
-      <div className="row"><b>Résumé</b><span className="spacer"/>
+      <div className="row"><b>{intern ? 'CV' : 'Résumé'}</b><span className="spacer"/>
         {resume && <><a className="btn ghost sm" href={applicantFileUrl(resume)} target="_blank" rel="noreferrer">Open in new tab</a><a className="btn ghost sm" href={applicantFileUrl(resume, true)} download>Download</a></>}</div>
       {resume
-        ? <iframe key={resume} title={`Résumé of ${s.name}`} src={`${applicantFileUrl(resume)}#view=FitH&pagemode=none`}/>
-        : <div className="empty">No résumé on file.{failure && <> ({failure})</>}{oldResume && <> <a className="text-link" href={oldResume} target="_blank" rel="noreferrer">Old link</a></>}</div>}
+        ? <iframe key={resume} title={`${intern ? 'CV' : 'Résumé'} of ${s.name}`} src={`${applicantFileUrl(resume)}#view=FitH&pagemode=none`}/>
+        : <div className="empty">No {intern ? 'CV' : 'résumé'} on file.{failure && <> ({failure})</>}{oldResume && <> <a className="text-link" href={oldResume} target="_blank" rel="noreferrer">Old link</a></>}</div>}
       <p className="small muted">If the preview is blank on your phone, use “Open in new tab”.</p>
     </div>
   </div>;

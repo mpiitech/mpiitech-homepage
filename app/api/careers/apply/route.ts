@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { COUNTRY_NAMES } from '@/lib/countries';
 import { BODY_MAX_BYTES, MIN_AGE, PENDING_KEY, SEXES, ageOn, formatSize, limitsFor, sniff } from '@/lib/careers';
-import { fillTemplate } from '@/lib/content';
+import { fillTemplate, jobIsOpen } from '@/lib/content';
+import { handleInternship } from '@/lib/internship-intake';
 import { sendEmail } from '@/lib/email';
 import * as r2 from '@/lib/r2';
 import { r2Config } from '@/lib/r2';
@@ -36,6 +37,7 @@ export async function POST(request: Request) {
     try { form = await request.formData(); } catch { return fail('We could not read your application. Please try again.', 400); }
 
     const text = Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === 'string'));
+    if (text.kind === 'internship') return handleInternship(request, form, text); // students apply with a different form
     const parsed = fields.safeParse(text);
     if (!parsed.success) {
       const bad = parsed.error.issues[0]?.path[0];
@@ -46,7 +48,7 @@ export async function POST(request: Request) {
     if (data.website) return NextResponse.json({ success: true }); // Honeypot: nothing stored or sent.
 
     const content = await getContent();
-    const job = content.careers.jobs.find(j => j.open && j.title === data.role);
+    const job = content.careers.jobs.find(j => j.kind === 'job' && jobIsOpen(j) && j.title === data.role);
     if (!job) return fail('This role is no longer open for applications. Please refresh the page.', 409);
 
     // Files arrive one of two ways: already in R2 (the browser uploaded them directly), or attached to this request.

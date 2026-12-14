@@ -216,6 +216,45 @@ const post = (payload, origin = 'http://localhost:3000') => POST(new Request('ht
   // Deleting an application's files removes them.
   await store().deleteFiles([photoId, resumeId]); assert.equal(await store().getFile(photoId), null);
 
+  // Paid internship: a different form and inbox, closes itself at its deadline, shows up even on sites that saved careers earlier.
+  const { jobIsOpen, DEFAULT_CONTENT: DC, LEGACY_JOB_IDS } = require(path.join(root, 'lib/content.ts')); const { normaliseContent } = require(path.join(root, 'lib/site.ts'));
+  assert.equal(jobIsOpen({ open: true, deadline: '' }), true); assert.equal(jobIsOpen({ open: false, deadline: '' }), false);
+  assert.equal(jobIsOpen({ open: true, deadline: '2026-12-25' }, new Date('2026-12-25T22:30:00Z')), true); // still the 25th in Lagos (UTC+1 → 23:30)
+  assert.equal(jobIsOpen({ open: true, deadline: '2026-12-25' }, new Date('2026-12-25T23:30:00Z')), false); // 00:30 on the 26th in Lagos
+  const olderSite = normaliseContent({ careers: { ...DC.careers, jobs: DC.careers.jobs.filter(j => j.kind === 'job'), known: undefined } }).careers;
+  assert.equal(olderSite.jobs[0].id, 'paid-internship-programme'); assert.equal(olderSite.jobs.length, 6); // added once for a site that saved earlier
+  const removed = normaliseContent({ careers: { ...DC.careers, jobs: DC.careers.jobs.filter(j => j.kind === 'job'), known: [...LEGACY_JOB_IDS, 'paid-internship-programme'] } }).careers;
+  assert.equal(removed.jobs.length, 5); // …but a removed one stays removed
+  assert.equal(normaliseContent({}).careers.jobs[0].kind, 'internship');
+  const open2099 = structuredClone(DC.careers); open2099.jobs[0].deadline = '2099-01-01'; await store().setDoc('careers', open2099);
+  const internApp = (over = {}, skills = ['UI/UX Design', 'Data Analysis'], files = {}) => {
+    const fd = new FormData();
+    const f = { kind: 'internship', role: 'Paid Internship Programme', firstName: 'Kemi', lastName: 'Bello', email: 'kemi@example.com', phone: '+234 8012345678', gender: 'Female', institution: 'OAU', faculty: 'Technology', department: 'Computer Science', level: 'Undergraduate', gradYear: String(new Date().getFullYear() + 1), experience: 'Class projects', priorActivity: 'No', facilitating: 'I am willing to learn', availability: 'Yes, I am available all three days.', commuting: 'Ife', portfolio: 'https://example.com/me', consentConduct: 'yes', consentData: 'yes', consentAccurate: 'yes', consent: 'yes', submissionId: uuid(), ...over };
+    for (const [k, v] of Object.entries(f)) fd.set(k, v); for (const k of skills) fd.append('skills', k);
+    fd.set('resume', new File([files.resume ?? pdf], 'cv.pdf', { type: 'application/pdf' }));
+    return new Request('http://localhost:3000/api/careers/apply', { method: 'POST', headers: { origin: 'http://localhost:3000' }, body: fd });
+  };
+  const jobsNow = (await store().listSubmissions({ form: 'career' })).total; const internBefore = sent.length; const iReq = internApp(); const iId = (await iReq.clone().formData()).get('submissionId');
+  assert.equal((await apply(iReq)).status, 200);
+  const iSub = await store().getSubmission(iId);
+  assert.equal(iSub.form, 'internship'); assert.equal(iSub.summary, 'Paid Internship Programme'); assert.equal(iSub.name, 'Kemi Bello'); assert.ok(iSub.fields.find(f => f.key === 'skills').value.includes('UI/UX Design; Data Analysis'));
+  assert.equal((await store().getFile(iSub.fields.find(f => f.key === 'resume').value)).contentType, 'application/pdf');
+  assert.equal(sent.length, internBefore + 2); assert.ok(sent[internBefore].message.text.includes('form=internship')); assert.equal(sent[internBefore + 1].message.subject, 'We received your internship application');
+  assert.equal((await store().listSubmissions({ form: 'career' })).total, jobsNow); // never lands in the job inbox
+  const dupI = await apply(internApp({ email: 'KEMI@example.com' })); assert.equal((await dupI.json()).duplicate, true); assert.equal(sent.length, internBefore + 2);
+  assert.equal((await apply(internApp({ email: 'b1@example.com' }, []))).status, 400); // no skills chosen
+  assert.equal((await apply(internApp({ email: 'b2@example.com' }, ['Other']))).status, 400); // "Other" needs saying what
+  assert.equal((await apply(internApp({ email: 'b3@example.com', consentData: '' }))).status, 400);
+  assert.equal((await apply(internApp({ email: 'b4@example.com', gradYear: '2001' }))).status, 400);
+  assert.equal((await apply(internApp({ email: 'b5@example.com' }, ['Not a real skill']))).status, 400);
+  assert.equal((await apply(internApp({ email: 'b6@example.com' }, undefined, { resume: jpeg }))).status, 415);
+  assert.equal((await apply(internApp({ email: 'b7@example.com', role: 'Computer Instructor' }))).status, 409); // a job isn't an internship
+  assert.equal((await apply(internApp({ email: 'b8@example.com', website: 'spam' }))).status, 200);
+  assert.equal((await store().listSubmissions({ form: 'internship' })).total, 1);
+  const pastDeadline = structuredClone(DC.careers); pastDeadline.jobs[0].deadline = '2020-01-01'; await store().setDoc('careers', pastDeadline);
+  assert.equal((await apply(internApp({ email: 'late@example.com' }))).status, 409); // closed by its own deadline
+  await store().setDoc('careers', DC.careers);
+
   // Job applications with Cloudflare R2: browser uploads straight to the bucket (faked here), the server checks and files them.
   Object.assign(process.env, { R2_ACCOUNT_ID: 'acct123', R2_ACCESS_KEY_ID: 'AKIATEST', R2_SECRET_ACCESS_KEY: 'secret', R2_BUCKET: 'mpiitech-careers' });
   const bucket = new Map(); const realFetch = global.fetch;
@@ -258,6 +297,11 @@ const post = (payload, origin = 'http://localhost:3000') => POST(new Request('ht
   assert.equal((await apply(r2App({ email: 'x3@example.com' }, { photoKey: '../../etc/passwd', resumeKey: okResume }))).status, 400);
   assert.equal((await store().listSubmissions({ form: 'career' })).total, 2);
   await r2.remove(c, [`applicants/${appId}/photo.jpg`, `applicants/${appId}/resume.pdf`]); assert.ok(!bucket.has(`applicants/${appId}/photo.jpg`));
+  await store().setDoc('careers', open2099);
+  const cvKey = await browserUpload('resume', bigPdf, 'application/pdf'); const iFd = await internApp({ email: 'r2intern@example.com' }).formData(); iFd.delete('resume'); iFd.set('resumeKey', cvKey);
+  const r2Intern = await apply(new Request('http://localhost:3000/api/careers/apply', { method: 'POST', headers: { origin: 'http://localhost:3000' }, body: iFd })); assert.equal(r2Intern.status, 200);
+  const r2Sub = (await store().listSubmissions({ form: 'internship', q: 'r2intern@' })).items[0]; assert.equal(r2Sub.fields.find(f => f.key === 'resume').value, `applicants/${r2Sub.id}/resume.pdf`); assert.ok(bucket.has(`applicants/${r2Sub.id}/resume.pdf`) && !bucket.has(cvKey));
+  await store().setDoc('careers', DC.careers);
   global.fetch = realFetch; for (const k of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET']) delete process.env[k];
 
   // Importing old applications from the Formidable export: careful CSV reading, statuses, repeat-safe, files fetched later.
@@ -301,5 +345,5 @@ const post = (payload, origin = 'http://localhost:3000') => POST(new Request('ht
   global.fetch = realFetch2;
 
   fs.rmSync(dataDir, { recursive: true, force: true });
-  process.stdout.write('PASS: validation, consent, dates, options, origin, missing config, storage fallback, four form types, recipients, per-form routing, hidden fields, auto-reply, subscriber confirmations, duplicate sign-ups, job applications, direct R2 uploads, old application import, active programmes, reply-to, zero computers, idempotency, retries, honeypot, provider failure, delivery log and subscriber notices. No emails sent.\n');
+  process.stdout.write('PASS: validation, consent, dates, options, origin, missing config, storage fallback, four form types, recipients, per-form routing, hidden fields, auto-reply, subscriber confirmations, duplicate sign-ups, job applications, direct R2 uploads, paid internship, old application import, active programmes, reply-to, zero computers, idempotency, retries, honeypot, provider failure, delivery log and subscriber notices. No emails sent.\n');
 })().catch(error => { fs.rmSync(dataDir, { recursive: true, force: true }); process.stderr.write(String(error.stack || error) + '\n'); process.exitCode = 1; });

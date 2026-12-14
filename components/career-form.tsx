@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BODY_MAX_BYTES, MIN_AGE, PHOTO_MAX_BYTES, SEXES, formatSize, limitsFor } from '@/lib/careers';
 import { COUNTRY_NAMES, NIGERIA_STATES } from '@/lib/countries';
 import { PhoneInput } from './phone-input';
+import { sendApplication, uploadDirect, type ApplyResult } from './career-upload';
 
 /** Shrinks a photo to a web-sized JPEG, so a phone camera picture (often 4 to 8 MB) fits the upload limit. */
 async function preparePhoto(file: File): Promise<File> {
@@ -23,26 +24,6 @@ async function preparePhoto(file: File): Promise<File> {
   throw new Error('That photo is too detailed to send. Please choose a simpler one.');
 }
 
-type Result = { duplicate: boolean };
-async function send(body: FormData): Promise<Result> {
-  let response: Response;
-  try { response = await fetch('/api/careers/apply', { method: 'POST', body }); } catch { throw new Error('We could not reach the server. Check your connection and try again.'); }
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || 'Unable to send your application. Please try again.');
-  return { duplicate: Boolean(result.duplicate) };
-}
-
-/** Sends one file straight to R2 and returns where it was put. */
-async function uploadDirect(kind: 'photo' | 'resume', file: File): Promise<string> {
-  const contentType = kind === 'resume' ? 'application/pdf' : file.type;
-  const ticket = await fetch('/api/careers/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, contentType, size: file.size }) }).catch(() => null);
-  const grant = await ticket?.json().catch(() => ({}));
-  if (!ticket || !ticket.ok) throw new Error(grant?.error || 'We could not start your upload. Please try again.');
-  const put = await fetch(grant.url, { method: 'PUT', headers: { 'Content-Type': contentType }, body: file }).catch(() => null);
-  if (!put || !put.ok) throw new Error(`Your ${kind === 'photo' ? 'photo' : 'résumé'} could not be uploaded. Check your connection and try again.`);
-  return grant.key as string;
-}
-
 export default function CareerForm({ roles, role, direct }: { roles: string[]; role: string; direct: boolean }) {
   const limits = limitsFor(direct);
   const uploaded = useRef(new Map<File, string>()); // files already in R2, so a retry doesn't upload them again
@@ -52,7 +33,7 @@ export default function CareerForm({ roles, role, direct }: { roles: string[]; r
   const [fileError, setFileError] = useState('');
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<Result | null>(null);
+  const [done, setDone] = useState<ApplyResult | null>(null);
   const attempt = useRef<string>(''); // one id per application, so a retried send is never counted twice
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
   const latestDob = new Date(); latestDob.setFullYear(latestDob.getFullYear() - MIN_AGE);
@@ -88,7 +69,7 @@ export default function CareerForm({ roles, role, direct }: { roles: string[]; r
         };
         body.set('photoKey', await keyFor('photo', photo.file, 'photo')); body.set('resumeKey', await keyFor('resume', resume, 'résumé')); setStatus('');
       } else { body.set('photo', photo.file, 'photo.jpg'); body.set('resume', resume, 'resume.pdf'); }
-      setDone(await send(body)); window.scrollTo({ top: (document.getElementById('apply')?.offsetTop ?? 0) - 40, behavior: 'smooth' }); }
+      setDone(await sendApplication(body)); window.scrollTo({ top: (document.getElementById('apply')?.offsetTop ?? 0) - 40, behavior: 'smooth' }); }
     catch (error) { setStatus(error instanceof Error ? error.message : 'Unable to send your application. Please try again.'); }
     finally { setBusy(false); }
   }

@@ -220,3 +220,4 @@ dl.kv dd{margin:0;padding:7px 0;border-bottom:1px solid var(--line);white-space:
 .status-btn{color:#fff;border-color:transparent}
 .status-btn.under_review{background:#0d6efd}.status-btn.hired{background:#198754}.status-btn.rejected{background:#dc3545}.status-btn.interviewed{background:#ffc107;color:#1b1b1b}.status-btn.on_hold{background:#0dcaf0;color:#1b1b1b}
 .status-btn[aria-pressed=true]{outline:3px solid var(--navy);outline-offset:2px}
+.photo-thumb.empty{font-size:30px;font-weight:800;color:#1d4f86;background:#e6f0fb;border-color:#cfe0f3}

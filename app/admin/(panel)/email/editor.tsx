@@ -58,6 +58,7 @@ export function LogActions() {
 const TEMPLATES: { key: keyof SubscriberMessages; title: string; when: string; toggle?: string }[] = [
   { key: 'programmeConfirm', title: 'Programme sign-up confirmation', when: 'Sent to someone who asks to be emailed when a programme starts.', toggle: 'Send this confirmation' },
   { key: 'newsletterConfirm', title: 'Newsletter sign-up confirmation', when: 'Sent to someone who signs up for updates at the bottom of the home page.', toggle: 'Send this confirmation' },
+  { key: 'internshipConfirm', title: 'Internship application confirmation', when: 'Sent to a student who applies for the Paid Internship Programme. {role} is the programme name and {name} their first name.', toggle: 'Send this confirmation' },
   { key: 'applicationConfirm', title: 'Job application confirmation', when: 'Sent to someone who applies for a role on the Careers page. {role} is the job title and {name} their first name.', toggle: 'Send this confirmation' },
   { key: 'programmeNotice', title: 'Programme announcement (default wording)', when: 'Filled in for you when you click “Notify subscribers” in Pathways. You can still change it before sending.' }
 ];

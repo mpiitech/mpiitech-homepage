@@ -139,14 +139,18 @@ export type SubscriberMessages = {
   newsletterConfirm: EmailTemplate;
   programmeNotice: EmailTemplate;
   applicationConfirm: EmailTemplate;
+  internshipConfirm: EmailTemplate;
 };
 
 /** A job opening. `id` is its address: /careers/<id>. */
+export type JobKind = 'job' | 'internship';
 export type Job = {
+  /** `internship` roles use the internship application form and their own inbox. `deadline` (YYYY-MM-DD, optional) closes the role automatically after that day. */
+  kind: JobKind; deadline: string;
   id: string; title: string; summary: string; image: string; imageAlt: string; open: boolean;
   location: string; benefits: string[]; about: string; overview: string; responsibilities: string[]; requirements: string[];
 };
-export type Careers = { eyebrow: string; heading: string; intro: string; closedNote: string; jobs: Job[] };
+export type Careers = { eyebrow: string; heading: string; intro: string; closedNote: string; jobs: Job[]; /** Ids of the built-in roles this site has already shown, so a new built-in role appears once and a removed one stays removed. */ known: string[] };
 
 export type SiteContent = {
   branding: Branding;
@@ -390,6 +394,11 @@ export const DEFAULT_CONTENT: SiteContent = {
       subject: '{programme} is now open for applications',
       body: 'Hello,\n\nGood news! You asked us to let you know when {programme} starts at {siteName}. Applications are now open.\n\nApply here: {applyLink}\n\nPlaces may be limited, so we recommend applying soon. Reply to this email if you have any questions.\n\n{siteName}'
     },
+    internshipConfirm: {
+      enabled: true,
+      subject: 'We received your internship application',
+      body: 'Hello {name},\n\nThank you for applying to the {role} at {siteName}. We’ve received your application and our team will review it. If you’re shortlisted, we’ll contact you about the next steps.\n\nPlease don’t send a second application. If you need to correct something, just reply to this email.\n\n{siteName}'
+    },
     applicationConfirm: {
       enabled: true,
       subject: 'We received your application for {role}',
@@ -397,13 +406,25 @@ export const DEFAULT_CONTENT: SiteContent = {
     }
   },
   careers: {
+    known: [],
     eyebrow: 'Careers',
     heading: 'Join our team.',
     intro: 'Help build the next generation of digital talent. Explore the open roles at the MPIITECH Hub in Modakeke and apply online.',
     closedNote: 'There are no open roles at the moment. Please check back soon, or contact us to let us know you’re interested.',
     jobs: [
       {
-        id: 'program-coordinator', title: 'Program Coordinator', open: true,
+        kind: 'internship', deadline: '2026-12-25', id: 'paid-internship-programme', title: 'Paid Internship Programme', open: true,
+        summary: 'Students: gain practical experience supporting technology education and innovation at the MPIITECH Hub. Selected interns receive stipends.',
+        image: '/careers/internship.jpg', imageAlt: 'Three students smiling and working together on a laptop in the MPIITECH computer lab',
+        location: 'MPIITECH Hub, Modakeke, Osun State',
+        benefits: ['Stipend for selected interns', 'Practical, hands-on experience', 'Work alongside other talented people', 'Help shape technology education in your community'],
+        about: 'MPIITECH invites applications from students with relevant digital, technical, creative and administrative skills who are interested in gaining practical experience while contributing to technology education, innovation and community development.',
+        overview: 'Apply what you already know, develop practical skills, and contribute to the activities and learning initiatives of MPIITECH. Selected interns will receive stipends in recognition of their contributions.',
+        responsibilities: ['Support the Digital Foundations programme, our first internship activities.', 'Contribute to other programmes and centre operations as MPIITECH expands.', 'Apply your existing knowledge and develop new practical skills.', 'Collaborate with other talented individuals on learning initiatives.'],
+        requirements: ['A current student: undergraduate, postgraduate or other.', 'Relevant digital, technical, creative or administrative skills.', 'Able to take part on site at the MPIITECH Hub on Fridays, Saturdays and Sundays (at least two of the three days).', 'Willing to behave professionally and respectfully, especially with students, and to follow our safeguarding and conduct rules.']
+      },
+      {
+        kind: 'job', deadline: '', id: 'program-coordinator', title: 'Program Coordinator', open: true,
         summary: 'Strategic leader overseeing programs, operations, teams, efficiency, and organizational growth.',
         image: '/careers/program-coordinator.jpg', imageAlt: 'Colleagues reviewing work together at computers',
         location: 'Modakeke, Osun State',
@@ -414,7 +435,7 @@ export const DEFAULT_CONTENT: SiteContent = {
         requirements: ['Bachelor’s degree or equivalent experience in a relevant field.', 'Minimum of 3 years experience in operations or program management.', 'Strong leadership and organizational skills.', 'Excellent communication and coordination abilities.']
       },
       {
-        id: 'it-facility-technician', title: 'IT / Facility Technician', open: true,
+        kind: 'job', deadline: '', id: 'it-facility-technician', title: 'IT / Facility Technician', open: true,
         summary: 'Maintains IT systems and facilities ensuring smooth, reliable operations daily.',
         image: '/careers/it-facility-technician.jpg', imageAlt: 'A technician repairing a computer motherboard',
         location: 'Modakeke, Osun State',
@@ -425,7 +446,7 @@ export const DEFAULT_CONTENT: SiteContent = {
         requirements: ['Diploma or degree in IT, Computer Science, or related field.', 'Experience with networking, hardware, and troubleshooting.', 'Strong problem-solving skills.', 'Basic knowledge of security systems is an advantage.']
       },
       {
-        id: 'computer-instructor', title: 'Computer Instructor', open: true,
+        kind: 'job', deadline: '', id: 'computer-instructor', title: 'Computer Instructor', open: true,
         summary: 'Teaches computer skills, guides students, builds practical digital knowledge daily.',
         image: '/careers/computer-instructor.jpg', imageAlt: 'An instructor helping students at a computer',
         location: 'Modakeke, Osun State',
@@ -436,7 +457,7 @@ export const DEFAULT_CONTENT: SiteContent = {
         requirements: ['Strong proficiency in computer applications.', 'Previous teaching or training experience is preferred.', 'Excellent communication and presentation skills.']
       },
       {
-        id: 'security-guard', title: 'Security Guard', open: true,
+        kind: 'job', deadline: '', id: 'security-guard', title: 'Security Guard', open: true,
         summary: 'Ensure facility safety by monitoring premises and managing access control.',
         image: '/careers/security-guard.jpg', imageAlt: 'A security guard in a high-visibility vest',
         location: 'Modakeke, Osun State',
@@ -447,7 +468,7 @@ export const DEFAULT_CONTENT: SiteContent = {
         requirements: ['Alert, reliable and disciplined.', 'Previous security experience is an advantage.', 'Good communication skills.']
       },
       {
-        id: 'custodian-facility-support', title: 'Custodian (Facility Support)', open: true,
+        kind: 'job', deadline: '', id: 'custodian-facility-support', title: 'Custodian (Facility Support)', open: true,
         summary: 'Maintains cleanliness, supports facility operations, ensures safe environment daily.',
         image: '/careers/custodian.jpg', imageAlt: 'A custodian mopping a corridor',
         location: 'Modakeke, Osun State',
@@ -460,6 +481,20 @@ export const DEFAULT_CONTENT: SiteContent = {
     ]
   }
 };
+
+/** The roles that shipped before `known` existed. */
+export const LEGACY_JOB_IDS = ['program-coordinator', 'it-facility-technician', 'computer-instructor', 'security-guard', 'custodian-facility-support'];
+
+/** Today's date in Lagos as YYYY-MM-DD. */
+export const todayInLagos = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(now);
+
+/** A role takes applications while it is switched on and its deadline (if any) has not passed. A role closes at the end of its deadline day, Lagos time. */
+export const jobIsOpen = (job: Pick<Job, 'open' | 'deadline'>, now = new Date()) => job.open && (!job.deadline || todayInLagos(now) <= job.deadline);
+
+export function formatDeadline(day: string) {
+  const date = new Date(`${day}T12:00:00Z`);
+  return Number.isNaN(date.getTime()) ? day : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date);
+}
 
 export const DEFAULT_EMAIL_SETTINGS: EmailSettings = { fromName: '', fromEmail: '', recipients: '', apiKey: '' };
 
