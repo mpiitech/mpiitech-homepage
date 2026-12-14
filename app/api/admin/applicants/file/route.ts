@@ -10,5 +10,5 @@ export async function GET(request: Request) {
   const key = new URL(request.url).searchParams.get('key') ?? '';
   if (!c || !/^applicants\/[0-9a-f-]{36}\/(photo\.(jpg|png)|resume\.pdf)$/.test(key)) return new Response('Not found', { status: 404 });
   const name = key.split('/').pop()!;
-  return new Response(null, { status: 302, headers: { Location: downloadUrl(c, key, name, name.endsWith('.pdf')), 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' } });
+  return new Response(null, { status: 302, headers: { Location: downloadUrl(c, key, name, new URL(request.url).searchParams.has('download')), 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' } });
 }

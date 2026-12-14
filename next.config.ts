@@ -61,7 +61,10 @@ const nextConfig: NextConfig = {
     { key: 'X-Content-Type-Options', value: 'nosniff' },
     { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
     { key: 'X-Frame-Options', value: 'DENY' }
-  ] }]; },
+  ] }, {
+    // The admin previews an applicant's photo and résumé inside its own page; nowhere else may frame them.
+    source: '/api/admin/applicants/:path*', headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }]
+  }]; },
   async redirects() {
     return [
       // Two rules rather than one `/:rest*`: with nothing after the page, the

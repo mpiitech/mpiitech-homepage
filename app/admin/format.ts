@@ -9,7 +9,7 @@ export const STATUSES_FOR: Record<string, string[]> = {
 export const statusesFor = (form: string) => STATUSES_FOR[form] ?? STATUSES_FOR.default;
 
 /** Where an admin opens an applicant's file: R2 keys start with applicants/, older ones are database file ids. */
-export const applicantFileUrl = (value: string) => value.startsWith('applicants/') ? `/api/admin/applicants/file?key=${encodeURIComponent(value)}` : `/api/admin/applicants/${value}`;
+export const applicantFileUrl = (value: string, download = false) => (value.startsWith('applicants/') ? `/api/admin/applicants/file?key=${encodeURIComponent(value)}` : `/api/admin/applicants/${value}`) + (download ? (value.startsWith('applicants/') ? '&download' : '?download') : '');
 
 export function formatDate(iso: string) {
   if (!iso) return '';
