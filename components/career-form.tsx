@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { BODY_MAX_BYTES, MIN_AGE, PHOTO_MAX_BYTES, RESUME_MAX_BYTES, SEXES, formatSize } from '@/lib/careers';
+import { BODY_MAX_BYTES, MIN_AGE, PHOTO_MAX_BYTES, SEXES, formatSize, limitsFor } from '@/lib/careers';
 import { COUNTRY_NAMES, NIGERIA_STATES } from '@/lib/countries';
 import { PhoneInput } from './phone-input';
 
@@ -32,7 +32,20 @@ async function send(body: FormData): Promise<Result> {
   return { duplicate: Boolean(result.duplicate) };
 }
 
-export default function CareerForm({ roles, role }: { roles: string[]; role: string }) {
+/** Sends one file straight to R2 and returns where it was put. */
+async function uploadDirect(kind: 'photo' | 'resume', file: File): Promise<string> {
+  const contentType = kind === 'resume' ? 'application/pdf' : file.type;
+  const ticket = await fetch('/api/careers/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, contentType, size: file.size }) }).catch(() => null);
+  const grant = await ticket?.json().catch(() => ({}));
+  if (!ticket || !ticket.ok) throw new Error(grant?.error || 'We could not start your upload. Please try again.');
+  const put = await fetch(grant.url, { method: 'PUT', headers: { 'Content-Type': contentType }, body: file }).catch(() => null);
+  if (!put || !put.ok) throw new Error(`Your ${kind === 'photo' ? 'photo' : 'résumé'} could not be uploaded. Check your connection and try again.`);
+  return grant.key as string;
+}
+
+export default function CareerForm({ roles, role, direct }: { roles: string[]; role: string; direct: boolean }) {
+  const limits = limitsFor(direct);
+  const uploaded = useRef(new Map<File, string>()); // files already in R2, so a retry doesn't upload them again
   const [country, setCountry] = useState('Nigeria');
   const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null);
   const [resume, setResume] = useState<File | null>(null);
@@ -54,7 +67,7 @@ export default function CareerForm({ roles, role }: { roles: string[]; role: str
     setFileError('');
     if (!file) return setResume(null);
     if (!/\.pdf$/i.test(file.name) || (file.type && file.type !== 'application/pdf')) { setResume(null); return setFileError('Your résumé must be a PDF file.'); }
-    if (file.size > RESUME_MAX_BYTES) { setResume(null); return setFileError(`Your résumé is ${formatSize(file.size)}. Please use a PDF under ${formatSize(RESUME_MAX_BYTES)}.`); }
+    if (file.size > limits.resume) { setResume(null); return setFileError(`Your résumé is ${formatSize(file.size)}. Please use a PDF under ${formatSize(limits.resume)}.`); }
     setResume(file);
   }
 
@@ -62,12 +75,20 @@ export default function CareerForm({ roles, role }: { roles: string[]; role: str
     event.preventDefault();
     if (!photo) return setStatus('Please attach a profile photo.');
     if (!resume) return setStatus('Please attach your résumé as a PDF.');
-    if (photo.file.size + resume.size > BODY_MAX_BYTES - 100_000) return setStatus('Your files are too large to send together. Please use a smaller résumé.');
+    if (!direct && photo.file.size + resume.size > BODY_MAX_BYTES - 100_000) return setStatus('Your files are too large to send together. Please use a smaller résumé.');
     const body = new FormData(event.currentTarget);
     attempt.current ||= crypto.randomUUID();
-    body.set('submissionId', attempt.current); body.set('photo', photo.file, 'photo.jpg'); body.set('resume', resume, 'resume.pdf');
+    body.set('submissionId', attempt.current);
     setBusy(true); setStatus('');
-    try { setDone(await send(body)); window.scrollTo({ top: (document.getElementById('apply')?.offsetTop ?? 0) - 40, behavior: 'smooth' }); }
+    try {
+      if (direct) {
+        const keyFor = async (kind: 'photo' | 'resume', file: File, label: string) => {
+          const known = uploaded.current.get(file); if (known) return known;
+          setStatus(`Uploading your ${label}…`); const key = await uploadDirect(kind, file); uploaded.current.set(file, key); return key;
+        };
+        body.set('photoKey', await keyFor('photo', photo.file, 'photo')); body.set('resumeKey', await keyFor('resume', resume, 'résumé')); setStatus('');
+      } else { body.set('photo', photo.file, 'photo.jpg'); body.set('resume', resume, 'resume.pdf'); }
+      setDone(await send(body)); window.scrollTo({ top: (document.getElementById('apply')?.offsetTop ?? 0) - 40, behavior: 'smooth' }); }
     catch (error) { setStatus(error instanceof Error ? error.message : 'Unable to send your application. Please try again.'); }
     finally { setBusy(false); }
   }
@@ -112,7 +133,7 @@ export default function CareerForm({ roles, role }: { roles: string[]; role: str
       <div className="field-wrap"><span className="field" id="c-resume-label">Résumé (PDF){req}</span>
         <label className="file-drop" htmlFor="c-resume">
           <span className="file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
-          <span><b>{resume ? resume.name : 'Choose your résumé'}</b><small>{resume ? formatSize(resume.size) : `PDF only, up to ${formatSize(RESUME_MAX_BYTES)}.`}</small></span>
+          <span><b>{resume ? resume.name : 'Choose your résumé'}</b><small>{resume ? formatSize(resume.size) : `PDF only, up to ${formatSize(limits.resume)}.`}</small></span>
         </label>
         <input id="c-resume" className="file-input" type="file" accept="application/pdf,.pdf" aria-labelledby="c-resume-label" onChange={e => pickResume(e.target.files?.[0])}/></div>
     </div>{fileError && <p className="form-status" role="alert">{fileError}</p>}</fieldset>

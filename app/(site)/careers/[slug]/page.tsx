@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import CareerForm from '@/components/career-form';
 import { ArrowIcon } from '@/components/illustrations';
+import { r2Config } from '@/lib/r2';
 import { getContent } from '@/lib/site';
 
 export const dynamic = 'force-dynamic';
@@ -58,6 +59,6 @@ export default async function JobPage({ params }: Props) {
         {job.open && <a className="pill-button" href="#apply">Apply now<span className="pill-arrow"><ArrowIcon/></span></a>}
       </aside>
     </div></section>
-    {job.open && <section id="apply" className="section pale"><div className="wrap job-form-wrap"><CareerForm roles={openRoles} role={job.title}/></div></section>}
+    {job.open && <section id="apply" className="section pale"><div className="wrap job-form-wrap"><CareerForm roles={openRoles} role={job.title} direct={Boolean(r2Config())}/></div></section>}
   </main>;
 }

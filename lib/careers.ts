@@ -4,6 +4,11 @@
 export const PHOTO_MAX_BYTES = 1_200_000;
 export const RESUME_MAX_BYTES = 3_000_000;
 export const BODY_MAX_BYTES = 4_400_000;
+// With Cloudflare R2 the files go straight from the browser to storage, so the limits are much larger.
+export const DIRECT_PHOTO_MAX_BYTES = 5_000_000;
+export const DIRECT_RESUME_MAX_BYTES = 10_000_000;
+export const limitsFor = (direct: boolean) => direct ? { photo: DIRECT_PHOTO_MAX_BYTES, resume: DIRECT_RESUME_MAX_BYTES } : { photo: PHOTO_MAX_BYTES, resume: RESUME_MAX_BYTES };
+export const PENDING_KEY = /^pending\/[0-9a-f-]{36}\.(jpg|png|pdf)$/;
 export const MIN_AGE = 16;
 export const SEXES = ['Male', 'Female'] as const;
 

@@ -2,7 +2,7 @@
 import { Fragment, useState } from 'react';
 import type { Submission, SubmissionStatus } from '@/lib/store';
 import { deleteSubmissions, updateSubmission } from '../../actions';
-import { STATUS_LABELS, formatDate, statusesFor } from '../../format';
+import { STATUS_LABELS, applicantFileUrl, formatDate, statusesFor } from '../../format';
 import { Status, useAction } from '../../ui';
 
 const statusClass: Record<string, string> = { new: 'orange', in_progress: 'blue', notified: 'green', closed: 'green', spam: 'red', under_review: 'blue', interviewed: 'amber', on_hold: '', hired: 'green', rejected: 'red' };
@@ -63,9 +63,9 @@ function Detail({ s }: { s: Submission }) {
   const phone = s.fields.find(f => f.key === 'phone')?.value.replace(/[^\d]/g, '');
   return <div className="stack">
     {s.form === 'career' && <div className="applicant">
-      {files.photo && <a href={`/api/admin/applicants/${files.photo}`} target="_blank" rel="noreferrer" title="Open photo">{/* eslint-disable-next-line @next/next/no-img-element -- private admin-only image */}<img src={`/api/admin/applicants/${files.photo}`} alt={`Profile photo of ${s.name}`}/></a>}
+      {files.photo && <a href={applicantFileUrl(files.photo)} target="_blank" rel="noreferrer" title="Open photo">{/* eslint-disable-next-line @next/next/no-img-element -- private admin-only image */}<img src={applicantFileUrl(files.photo)} alt={`Profile photo of ${s.name}`}/></a>}
       <div className="stack" style={{ gap: 6 }}><b>{s.name}</b><span className="muted">Applied for {s.summary}</span>
-        {files.resume && <a className="btn sm" href={`/api/admin/applicants/${files.resume}`} download>Download résumé (PDF)</a>}</div>
+        {files.resume && <a className="btn sm" href={applicantFileUrl(files.resume)} download>Download résumé (PDF)</a>}</div>
     </div>}
     <dl className="kv">{s.fields.filter(f => f.key !== 'photo' && f.key !== 'resume').map(f => <Fragment key={f.key}><dt>{f.label}</dt><dd>{f.value || <span className="muted">Not provided</span>}</dd></Fragment>)}
       <dt>Email notification</dt><dd>{emailBadge(s.emailStatus) ?? '—'}</dd>

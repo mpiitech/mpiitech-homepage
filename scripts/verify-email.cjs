@@ -216,6 +216,50 @@ const post = (payload, origin = 'http://localhost:3000') => POST(new Request('ht
   // Deleting an application's files removes them.
   await store().deleteFiles([photoId, resumeId]); assert.equal(await store().getFile(photoId), null);
 
+  // Job applications with Cloudflare R2: browser uploads straight to the bucket (faked here), the server checks and files them.
+  Object.assign(process.env, { R2_ACCOUNT_ID: 'acct123', R2_ACCESS_KEY_ID: 'AKIATEST', R2_SECRET_ACCESS_KEY: 'secret', R2_BUCKET: 'mpiitech-careers' });
+  const bucket = new Map(); const realFetch = global.fetch;
+  global.fetch = async (input, init = {}) => {
+    const url = new URL(String(input)); const method = (init.method ?? 'GET').toUpperCase(); const h = new Headers(init.headers ?? {});
+    assert.equal(url.host, 'acct123.r2.cloudflarestorage.com'); assert.ok(url.searchParams.get('X-Amz-Signature')?.length === 64);
+    const key = decodeURIComponent(url.pathname).replace(/^\/mpiitech-careers\//, '');
+    if (method === 'PUT' && h.get('x-amz-copy-source')) { const from = bucket.get(decodeURIComponent(h.get('x-amz-copy-source')).replace(/^\/mpiitech-careers\//, '')); if (!from) return new Response('', { status: 404 }); bucket.set(key, from); return new Response('', { status: 200 }); }
+    if (method === 'PUT') { assert.ok(url.searchParams.get('X-Amz-SignedHeaders').includes('content-type')); bucket.set(key, { bytes: Buffer.from(await new Response(init.body).arrayBuffer()), type: h.get('content-type') }); return new Response('', { status: 200 }); }
+    const obj = bucket.get(key);
+    if (method === 'DELETE') { bucket.delete(key); return new Response(null, { status: 204 }); }
+    if (!obj) return new Response('', { status: 404 });
+    if (method === 'HEAD') return new Response(null, { status: 200, headers: { 'content-length': String(obj.bytes.length), 'content-type': obj.type } });
+    return new Response(obj.bytes.subarray(0, Number(/bytes=0-(\d+)/.exec(h.get('range') ?? '')?.[1] ?? obj.bytes.length - 1) + 1), { status: 206 });
+  };
+  const { POST: ticket } = require(path.join(root, 'app/api/careers/upload/route.ts'));
+  const askUpload = body => ticket(new Request('http://localhost:3000/api/careers/upload', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://localhost:3000' }, body: JSON.stringify(body) }));
+  const browserUpload = async (kind, bytes, type, size = bytes.length) => {
+    const grant = await askUpload({ kind, contentType: type, size }); assert.equal(grant.status, 200);
+    const { key, url } = await grant.json(); assert.ok(/^pending\/[0-9a-f-]{36}\.(jpg|pdf)$/.test(key));
+    assert.equal((await fetch(url, { method: 'PUT', headers: { 'Content-Type': type }, body: bytes })).status, 200); return key;
+  };
+  assert.equal((await askUpload({ kind: 'resume', contentType: 'image/png', size: 10 })).status, 415);
+  assert.equal((await askUpload({ kind: 'resume', contentType: 'application/pdf', size: 11_000_000 })).status, 413);
+  assert.equal((await askUpload({ kind: 'photo', contentType: 'image/gif', size: 10 })).status, 400);
+  const r2App = (over, keys) => { const fd = new FormData(); const f = { firstName: 'Tunde', lastName: 'Ade', email: 'tunde@example.com', phone: '+234 8012345678', role: 'Program Coordinator', country: 'Nigeria', state: 'Lagos', city: 'Ikeja', dob: '1990-03-04', sex: 'Male', bio: 'Operations manager with six years running training programmes.', consent: 'yes', submissionId: uuid(), ...keys, ...over }; for (const [k, v] of Object.entries(f)) fd.set(k, v); return new Request('http://localhost:3000/api/careers/apply', { method: 'POST', headers: { origin: 'http://localhost:3000' }, body: fd }); };
+  const bigPdf = Buffer.concat([pdf, Buffer.alloc(6_000_000)]); // far over Vercel's limit, fine for R2
+  const photoKey = await browserUpload('photo', jpeg, 'image/jpeg'); const resumeKey = await browserUpload('resume', bigPdf, 'application/pdf');
+  const app = r2App({}, { photoKey, resumeKey }); const appId = (await app.clone().formData()).get('submissionId');
+  assert.equal((await apply(app)).status, 200);
+  const filed = await store().getSubmission(appId);
+  assert.equal(filed.fields.find(f => f.key === 'photo').value, `applicants/${appId}/photo.jpg`); assert.equal(filed.fields.find(f => f.key === 'resume').value, `applicants/${appId}/resume.pdf`);
+  assert.ok(bucket.has(`applicants/${appId}/resume.pdf`) && !bucket.has(photoKey) && !bucket.has(resumeKey)); // filed, and the waiting copies removed
+  const r2 = require(path.join(root, 'lib/r2.ts')); const c = r2.r2Config();
+  assert.ok(r2.downloadUrl(c, `applicants/${appId}/resume.pdf`, 'resume.pdf', true).includes('response-content-disposition=attachment'));
+  // Problems: nothing uploaded, wrong content, oversized, made-up key
+  assert.equal((await apply(r2App({ email: 'x1@example.com' }, { photoKey, resumeKey: 'pending/' + uuid() + '.pdf' }))).status, 400);
+  const fakePhoto = await browserUpload('photo', pdf, 'image/jpeg'); const okResume = await browserUpload('resume', pdf, 'application/pdf');
+  assert.equal((await apply(r2App({ email: 'x2@example.com' }, { photoKey: fakePhoto, resumeKey: okResume }))).status, 415); // a PDF renamed as a photo
+  assert.equal((await apply(r2App({ email: 'x3@example.com' }, { photoKey: '../../etc/passwd', resumeKey: okResume }))).status, 400);
+  assert.equal((await store().listSubmissions({ form: 'career' })).total, 2);
+  await r2.remove(c, [`applicants/${appId}/photo.jpg`, `applicants/${appId}/resume.pdf`]); assert.ok(!bucket.has(`applicants/${appId}/photo.jpg`));
+  global.fetch = realFetch; for (const k of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET']) delete process.env[k];
+
   fs.rmSync(dataDir, { recursive: true, force: true });
-  process.stdout.write('PASS: validation, consent, dates, options, origin, missing config, storage fallback, four form types, recipients, per-form routing, hidden fields, auto-reply, subscriber confirmations, duplicate sign-ups, job applications, active programmes, reply-to, zero computers, idempotency, retries, honeypot, provider failure, delivery log and subscriber notices. No emails sent.\n');
+  process.stdout.write('PASS: validation, consent, dates, options, origin, missing config, storage fallback, four form types, recipients, per-form routing, hidden fields, auto-reply, subscriber confirmations, duplicate sign-ups, job applications, direct R2 uploads, active programmes, reply-to, zero computers, idempotency, retries, honeypot, provider failure, delivery log and subscriber notices. No emails sent.\n');
 })().catch(error => { fs.rmSync(dataDir, { recursive: true, force: true }); process.stderr.write(String(error.stack || error) + '\n'); process.exitCode = 1; });

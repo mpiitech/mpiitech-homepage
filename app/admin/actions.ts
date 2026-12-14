@@ -9,6 +9,7 @@ import {
 import { PATHWAY_ART, PATHWAY_COLORS, SKILL_ICONS, applyLink, fillTemplate, slugify, splitList, type ContentKey, type SiteContent } from '@/lib/content';
 import { getEmailConfig, isEmail, refreshDeliveryStatus, sendBulk, sendEmail } from '@/lib/email';
 import { absoluteUrl } from '@/lib/seo';
+import { r2Config, remove as r2Remove } from '@/lib/r2';
 import { isEmbedUrl, isMapsLink, resolveMapsLink } from '@/lib/maps';
 import { programmeSubscribers } from '@/lib/subscribers';
 import { CONTENT_TAG, getEmailSettings, loadContent, saveContent, saveEmailSettings } from '@/lib/site';
@@ -303,10 +304,15 @@ export async function deleteSubmissions(ids: string[]) {
   return guarded(async () => {
     const list = z.array(z.string().min(1).max(80)).min(1).max(500).parse(ids);
     // Applicants' photos and CVs go with their application.
-    const fileIds: string[] = [];
+    const fileIds: string[] = []; const r2Keys: string[] = [];
     for (const id of list) {
       const s = await store().getSubmission(id);
-      if (s?.form === 'career') for (const f of s.fields) if ((f.key === 'photo' || f.key === 'resume') && f.value) fileIds.push(f.value);
+      if (s?.form === 'career') for (const f of s.fields) if ((f.key === 'photo' || f.key === 'resume') && f.value) (f.value.startsWith('applicants/') ? r2Keys : fileIds).push(f.value);
+    }
+    const bucket = r2Config();
+    if (r2Keys.length) {
+      if (!bucket) throw new ActionError('Cloudflare R2 is not set up, so these applicants’ files can’t be deleted. Nothing was deleted.');
+      await r2Remove(bucket, r2Keys);
     }
     await store().deleteFiles(fileIds);
     await store().deleteSubmissions(list);
