@@ -77,7 +77,27 @@ export type Pathway = {
   /** Open for applications: shows “Apply now” instead of the “Email me when this programme starts” form. */
   active: boolean;
   applyUrl: string;
+  /** Online: “Apply now” goes to the form at `applyUrl` (or the portal’s). In person: it opens this site’s /how-to-apply/<id> page instead. */
+  applyMethod: ApplyMethod;
+  /** The in-person steps, one per line. Empty shows `DEFAULT_IN_PERSON_STEPS`. */
+  howToApply: string;
 };
+
+export const APPLY_METHODS = ['online', 'in-person'] as const;
+export type ApplyMethod = typeof APPLY_METHODS[number];
+
+/** The steps shown on a /how-to-apply page until the admin writes their own. */
+export const DEFAULT_IN_PERSON_STEPS = [
+  'Come to the centre and ask at the front desk for the enrollment form. If you go to one of our partner schools, you can also get the form from your school.',
+  'Fill in the form with your parent or guardian. They must sign the consent section.',
+  'Bring the completed form back to the front desk. We will take your photo there for your learner ID card.',
+  'We will contact you, or your school, to tell you if you have a place and which days and times your group meets.'
+].join('\n');
+
+/** A pathway’s in-person steps as a list, blank lines dropped. */
+export function inPersonSteps(p: Pick<Pathway, 'howToApply'>) {
+  return (p.howToApply.trim() || DEFAULT_IN_PERSON_STEPS).split('\n').map(line => line.trim()).filter(Boolean);
+}
 
 export type FieldType = 'text' | 'email' | 'tel' | 'number' | 'date' | 'textarea' | 'select' | 'checkbox';
 
@@ -246,7 +266,7 @@ export const DEFAULT_CONTENT: SiteContent = {
         { title: 'Using the internet and staying safe online', description: 'Explore the internet, find useful information, and learn how to stay safe.', icon: 'internet' },
         { title: 'An introduction to programming', description: 'Understand the basics of coding and start building simple projects.', icon: 'code' }
       ],
-      featured: true, visible: true, notify: true, active: true, applyUrl: ''
+      featured: true, visible: true, notify: true, active: true, applyUrl: '', applyMethod: 'in-person', howToApply: ''
     },
     {
       id: 'full-stack-web-development', title: 'Full-Stack Web Development',
@@ -257,7 +277,7 @@ export const DEFAULT_CONTENT: SiteContent = {
         { title: 'JavaScript', description: 'Make pages interactive with buttons, games, and forms.', icon: 'code' },
         { title: 'Databases', description: 'Store and organise the information behind a website.', icon: 'data' }
       ],
-      featured: false, visible: true, notify: true, active: false, applyUrl: ''
+      featured: false, visible: true, notify: true, active: false, applyUrl: '', applyMethod: 'online', howToApply: ''
     },
     {
       id: 'network-administration-security', title: 'Network Administration & Security',
@@ -268,7 +288,7 @@ export const DEFAULT_CONTENT: SiteContent = {
         { title: 'System Administration', description: 'Set up, manage, and troubleshoot computers and users.', icon: 'computer' },
         { title: 'Cyber Security', description: 'Protect devices, data, and people from online threats.', icon: 'security' }
       ],
-      featured: false, visible: true, notify: true, active: false, applyUrl: ''
+      featured: false, visible: true, notify: true, active: false, applyUrl: '', applyMethod: 'online', howToApply: ''
     },
     {
       id: 'data-analytics-python', title: 'Data Analytics with Python',
@@ -279,7 +299,7 @@ export const DEFAULT_CONTENT: SiteContent = {
         { title: 'Data Analysis', description: 'Clean, sort, and explore real data to find answers.', icon: 'data' },
         { title: 'Data Visualization', description: 'Turn numbers into clear charts and stories.', icon: 'data' }
       ],
-      featured: false, visible: true, notify: true, active: false, applyUrl: ''
+      featured: false, visible: true, notify: true, active: false, applyUrl: '', applyMethod: 'online', howToApply: ''
     },
     {
       id: 'ai-engineering', title: 'AI Engineering',
@@ -290,7 +310,7 @@ export const DEFAULT_CONTENT: SiteContent = {
         { title: 'Prompt Engineering', description: 'Give AI tools clear instructions to get useful results.', icon: 'ai' },
         { title: 'Build AI Projects', description: 'Create simple apps and assistants that solve real problems.', icon: 'code' }
       ],
-      featured: false, visible: true, notify: true, active: false, applyUrl: ''
+      featured: false, visible: true, notify: true, active: false, applyUrl: '', applyMethod: 'online', howToApply: ''
     }
   ],
   forms: {
@@ -579,12 +599,14 @@ export function portalPage(path: string): string {
 }
 
 /**
- * Where “Apply now” goes: the pathway’s own link, else the portal’s application
+ * Where “Apply now” goes: this site’s how-to-apply page for a programme taken
+ * in person, else the pathway’s own link, else the portal’s application
  * form, else the contact page. The form, not the portal’s front door — that is
  * a sign-in screen, and somebody applying for the first time has nothing to
  * sign in with.
  */
-export function applyLink(p: Pick<Pathway, 'applyUrl'>) {
+export function applyLink(p: Pick<Pathway, 'id' | 'applyUrl' | 'applyMethod'>) {
+  if (p.applyMethod === 'in-person') return `/how-to-apply/${p.id}`;
   return p.applyUrl || portalPage('/apply') || '/contact';
 }
 

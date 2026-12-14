@@ -11,7 +11,18 @@ export const CONTENT_TAG = 'site-content';
 
 const fieldDefaults: FormField = { id: '', key: '', label: '', type: 'text', placeholder: '', help: '', required: false, visible: true, options: [], width: 'half', min: null, max: null, locked: false };
 const jobDefaults: Job = { kind: 'job', deadline: '', opens: '', announce: false, announcement: '', id: '', title: '', summary: '', image: '', imageAlt: '', open: true, location: '', benefits: [], about: '', overview: '', responsibilities: [], requirements: [] };
-const pathwayDefaults: Pathway = { id: '', title: '', description: '', details: '', skills: [], image: '', imageAlt: '', color: 'auto', art: 'auto', featured: false, visible: true, notify: true, active: false, applyUrl: '' };
+const pathwayDefaults: Pathway = { id: '', title: '', description: '', details: '', skills: [], image: '', imageAlt: '', color: 'auto', art: 'auto', featured: false, visible: true, notify: true, active: false, applyUrl: '', applyMethod: 'online', howToApply: '' };
+
+/**
+ * The defaults a stored pathway is filled from. A built-in pathway saved before a
+ * setting existed takes that setting from its own built-in entry, so Digital
+ * Foundations, saved before “How do people apply?” was added, reads as in person.
+ */
+function builtInDefaults(stored: unknown): Pathway {
+  const id = (stored as { id?: unknown } | null)?.id;
+  const builtIn = DEFAULT_CONTENT.pathways.find(p => p.id === id);
+  return builtIn ? { ...pathwayDefaults, applyMethod: builtIn.applyMethod, howToApply: builtIn.howToApply } : pathwayDefaults;
+}
 
 function normaliseForm(id: FormId, stored: unknown): FormDef {
   const form = withDefaults(DEFAULT_CONTENT.forms[id], stored);
@@ -39,7 +50,7 @@ export function normaliseContent(docs: Record<string, unknown>): SiteContent {
     branding: withDefaults(DEFAULT_CONTENT.branding, docs.branding),
     seo: withDefaults(DEFAULT_CONTENT.seo, docs.seo),
     code: withDefaults(DEFAULT_CONTENT.code, docs.code),
-    pathways: Array.isArray(docs.pathways) ? docs.pathways.map(p => { const pathway = withDefaults(pathwayDefaults, p); return { ...pathway, skills: pathway.skills.map(normaliseSkill) }; }) : DEFAULT_CONTENT.pathways,
+    pathways: Array.isArray(docs.pathways) ? docs.pathways.map(p => { const pathway = withDefaults(builtInDefaults(p), p); return { ...pathway, skills: pathway.skills.map(normaliseSkill) }; }) : DEFAULT_CONTENT.pathways,
     forms: { enquiry: normaliseForm('enquiry', forms.enquiry), contact: normaliseForm('contact', forms.contact) },
     contact: withDefaults(DEFAULT_CONTENT.contact, docs.contact),
     messages: withDefaults(DEFAULT_CONTENT.messages, docs.messages),

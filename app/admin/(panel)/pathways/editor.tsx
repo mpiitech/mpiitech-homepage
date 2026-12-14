@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
-import { PATHWAY_ART, PATHWAY_COLORS, SKILL_ICONS, type Pathway, type PathwayArt, type PathwayColor, type PathwaySkill, type SkillIcon } from '@/lib/content';
+import { DEFAULT_IN_PERSON_STEPS, PATHWAY_ART, PATHWAY_COLORS, SKILL_ICONS, type Pathway, type PathwayArt, type PathwayColor, type PathwaySkill, type SkillIcon } from '@/lib/content';
 import { savePathways } from '../../actions';
 import { ImageField, SaveBar, SelectField, TextArea, TextField, Toggle, newKey, useEditor } from '../../ui';
 
@@ -17,7 +17,7 @@ export default function PathwaysEditor({ initial, interest, portalUrl }: { initi
   };
   const add = () => {
     const id = newKey('pathway');
-    setValue(list => [...list, { id, title: '', description: '', details: '', skills: [], image: '', imageAlt: '', color: 'auto', art: 'auto', featured: false, visible: true, notify: true, active: false, applyUrl: '' }]);
+    setValue(list => [...list, { id, title: '', description: '', details: '', skills: [], image: '', imageAlt: '', color: 'auto', art: 'auto', featured: false, visible: true, notify: true, active: false, applyUrl: '', applyMethod: 'online', howToApply: '' }]);
     setOpen(id);
   };
   let number = 0;
@@ -55,8 +55,13 @@ export default function PathwaysEditor({ initial, interest, portalUrl }: { initi
           <Toggle label="Featured “Start here” card" hint="Shows this pathway as the large card above the others." checked={p.featured} onChange={featured => set(p.id, { featured })}/>
           <div className="span2 status-panel">
             <Toggle label="Active — accepting applications" hint="On: the card shows “Now enrolling” and an “Apply now” button. Off: it shows “Coming soon” and a “Notify me” button for email updates." checked={p.active} onChange={active => set(p.id, { active })}/>
+            {p.active && <SelectField label="How do people apply?" value={p.applyMethod} options={[['online', 'Online, through a form'], ['in-person', 'In person at the centre (walk-in)']]}
+              onChange={applyMethod => set(p.id, { applyMethod: applyMethod as Pathway['applyMethod'] })}
+              hint="In person: “Apply now” opens a page on this website that explains how to apply at the centre, with your address and opening hours from Contact page."/>}
+            {p.active && p.applyMethod === 'in-person' && <TextArea label="How to apply — the steps (one per line)" value={p.howToApply} rows={5} max={3000} onChange={howToApply => set(p.id, { howToApply })}
+              placeholder={DEFAULT_IN_PERSON_STEPS} hint={<>Each line becomes a numbered step. Leave empty to use the wording shown in grey. {p.id && <a href={`/how-to-apply/${p.id}`} target="_blank" rel="noopener noreferrer">See the page</a>} (save first).</>}/>}
             {p.active
-              ? <TextField label="“Apply now” link" value={p.applyUrl} max={2000} onChange={applyUrl => set(p.id, { applyUrl })} placeholder={portalUrl || '/contact'}
+              ? p.applyMethod === 'online' && <TextField label="“Apply now” link" value={p.applyUrl} max={2000} onChange={applyUrl => set(p.id, { applyUrl })} placeholder={portalUrl || '/contact'}
                   hint={`Where applicants go, e.g. your application form. Leave empty to use ${portalUrl ? 'the portal’s application form' : 'the Contact us page'}.`}/>
               : <Toggle label="“Email me when this programme starts” form" hint="Lets visitors ask to be emailed when applications open." checked={p.notify} onChange={notify => set(p.id, { notify })}/>}
             {p.active && (interest[p.title] ?? 0) > 0 && <div className="notice" style={{ margin: 0 }}><b>{interest[p.title]} {interest[p.title] === 1 ? 'person is' : 'people are'} waiting to hear when this programme starts</b><Link href={`/admin/pathways/notify?id=${encodeURIComponent(p.id)}`}>Email them now</Link> to let them know applications are open (save your changes first).</div>}
