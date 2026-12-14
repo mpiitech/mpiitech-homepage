@@ -9,6 +9,7 @@ import * as r2 from './r2';
 import { r2Config } from './r2';
 import { absoluteUrl } from './seo';
 import { submissionText } from './form-validation';
+import { tellPortalLater } from './portal-sync';
 import { getContent } from './site';
 import { newId, store, storageKind, type Submission, type SubmissionField } from './store';
 
@@ -103,6 +104,7 @@ export async function handleInternship(request: Request, form: FormData, text: R
     console.error('Could not store internship application:', error instanceof Error ? error.message : error);
     return fail('We could not save your application. Please try again shortly.', 500);
   }
+  tellPortalLater(id); // it is handled on the portal's Recruitment page; the applicant does not wait for it
 
   const link = absoluteUrl(content, `/admin/submissions?form=internship&open=${id}`, new URL(request.url).origin);
   const subject = `${content.branding.siteName} — New internship application: ${full}`;

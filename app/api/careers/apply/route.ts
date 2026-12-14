@@ -9,6 +9,7 @@ import * as r2 from '@/lib/r2';
 import { r2Config } from '@/lib/r2';
 import { absoluteUrl } from '@/lib/seo';
 import { submissionText } from '@/lib/form-validation';
+import { tellPortalLater } from '@/lib/portal-sync';
 import { getContent } from '@/lib/site';
 import { newId, store, storageKind, type Submission, type SubmissionField } from '@/lib/store';
 
@@ -127,6 +128,7 @@ export async function POST(request: Request) {
       console.error('Could not store application:', error instanceof Error ? error.message : error);
       return fail('We could not save your application. Please try again shortly.', 500);
     }
+    tellPortalLater(id); // it is handled on the portal's Recruitment page; the applicant does not wait for it
 
     const link = absoluteUrl(content, `/admin/submissions?form=career&open=${id}`, new URL(request.url).origin);
     const subject = `${content.branding.siteName} — New application: ${job.title} (${full})`;
