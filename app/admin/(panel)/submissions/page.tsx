@@ -1,15 +1,16 @@
 import Link from 'next/link';
 import { store, storageKind } from '@/lib/store';
 import { PageHead } from '../../ui';
-import { FORM_LABELS, STATUS_LABELS } from '../../format';
+import { FORM_LABELS, STATUS_LABELS, statusesFor } from '../../format';
 import SubmissionsTable from './table';
 
 export const metadata = { title: 'Submissions' };
 const PAGE_SIZE = 25;
-const FORMS = ['enquiry', 'contact', 'programme', 'newsletter'];
+const FORMS = ['enquiry', 'contact', 'career', 'programme', 'newsletter'];
 const TITLES: Record<string, [string, string]> = {
   enquiry: ['Center hire enquiries', 'Requests to hire the center for training or assessments.'],
   contact: ['Contact messages', 'Messages sent from the Contact us page.'],
+  career: ['Job applications', 'People who applied for a role on the Careers page. Open one to see their photo and résumé, and move them through your hiring steps.'],
   programme: ['Programme interest', 'Visitors who asked to be emailed when a pathway starts.'],
   newsletter: ['Newsletter', 'Visitors who asked to receive news and announcements.']
 };
@@ -19,7 +20,7 @@ type Search = { form?: string; status?: string; q?: string; page?: string; open?
 export default async function SubmissionsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
   const form = FORMS.includes(sp.form ?? '') ? sp.form! : 'enquiry';
-  const status = sp.status && sp.status in STATUS_LABELS ? sp.status : '';
+  const status = sp.status && statusesFor(form).includes(sp.status) ? sp.status : '';
   const q = (sp.q ?? '').slice(0, 100);
   const page = Math.max(1, Number(sp.page) || 1);
   const [result, counts] = await Promise.all([
@@ -36,6 +37,7 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
   return <>
     <PageHead title={TITLES[form][0]} description={TITLES[form][1]}>
       {(form === 'enquiry' || form === 'contact') && <Link className="btn ghost" href={`/admin/forms?form=${form}`}>Edit form</Link>}
+      {form === 'career' && <Link className="btn ghost" href="/admin/careers">Manage roles</Link>}
       <a className="btn ghost" href={`/api/admin/export?${exportParams}`}>Download CSV</a>
     </PageHead>
     {storageKind() === 'none' && <div className="notice warn"><b>Submissions are not being saved</b>No database is connected, so form submissions are only emailed. Connect a Postgres database (DATABASE_URL) to keep them here.</div>}
@@ -44,13 +46,13 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
       <input type="hidden" name="form" value={form}/>
       <select className="input" style={{ width: 170 }} name="status" defaultValue={status} aria-label="Status">
         <option value="">All statuses ({count(form)})</option>
-        {Object.entries(STATUS_LABELS).map(([k, l]) => <option key={k} value={k}>{l} ({count(form, k)})</option>)}
+        {statusesFor(form).map(k => <option key={k} value={k}>{STATUS_LABELS[k]} ({count(form, k)})</option>)}
       </select>
       <input className="input" style={{ flex: 1, minWidth: 180 }} name="q" defaultValue={q} placeholder="Search name, email or answers…" aria-label="Search"/>
       <button className="btn">Filter</button>
       {(status || q) && <Link className="btn ghost" href={`/admin/submissions?form=${form}`}>Clear</Link>}
     </form>
-    <SubmissionsTable items={result.items} openId={sp.open} simple={form === 'programme' || form === 'newsletter'}/>
+    <SubmissionsTable items={result.items} openId={sp.open} simple={form === 'programme' || form === 'newsletter'} form={form}/>
     <div className="pager">
       <span>{result.total} submission{result.total === 1 ? '' : 's'}{pages > 1 && ` · page ${page} of ${pages}`}</span>
       <div className="row">

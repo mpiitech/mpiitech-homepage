@@ -2,13 +2,13 @@
 import { Fragment, useState } from 'react';
 import type { Submission, SubmissionStatus } from '@/lib/store';
 import { deleteSubmissions, updateSubmission } from '../../actions';
-import { STATUS_LABELS, formatDate } from '../../format';
+import { STATUS_LABELS, formatDate, statusesFor } from '../../format';
 import { Status, useAction } from '../../ui';
 
-const statusClass: Record<string, string> = { new: 'orange', in_progress: 'blue', notified: 'green', closed: 'green', spam: 'red' };
+const statusClass: Record<string, string> = { new: 'orange', in_progress: 'blue', notified: 'green', closed: 'green', spam: 'red', under_review: 'blue', interviewed: 'amber', on_hold: '', hired: 'green', rejected: 'red' };
 const emailBadge = (s: string) => s === 'sent' ? <span className="badge green">Emailed</span> : s === 'pending' ? <span className="badge">Sending</span> : s ? <span className="badge red" title="See Email & delivery log">Email {s === 'not_configured' ? 'not configured' : 'failed'}</span> : null;
 
-export default function SubmissionsTable({ items, openId, simple }: { items: Submission[]; openId?: string; simple: boolean }) {
+export default function SubmissionsTable({ items, openId, simple, form }: { items: Submission[]; openId?: string; simple: boolean; form: string }) {
   const [open, setOpen] = useState<string | null>(openId ?? null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const action = useAction();
@@ -27,7 +27,12 @@ export default function SubmissionsTable({ items, openId, simple }: { items: Sub
     <Status status={action.status}/>
     {selected.size > 0 && <div className="row" style={{ marginBottom: 10 }}>
       <b>{selected.size} selected</b>
-      <button className="btn ghost sm" disabled={action.busy} onClick={() => markSelected('closed')}>Mark closed</button>
+      {form === 'career'
+        ? <>
+          <button className="btn ghost sm" disabled={action.busy} onClick={() => markSelected('under_review')}>Under review</button>
+          <button className="btn ghost sm" disabled={action.busy} onClick={() => markSelected('rejected')}>Rejected</button>
+        </>
+        : <button className="btn ghost sm" disabled={action.busy} onClick={() => markSelected('closed')}>Mark closed</button>}
       <button className="btn ghost sm" disabled={action.busy} onClick={() => markSelected('spam')}>Mark spam</button>
       <button className="btn danger sm" disabled={action.busy} onClick={removeSelected}>Delete</button>
     </div>}
@@ -53,22 +58,31 @@ export default function SubmissionsTable({ items, openId, simple }: { items: Sub
 function Detail({ s }: { s: Submission }) {
   const [notes, setNotes] = useState(s.notes);
   const action = useAction();
-  const reply = `mailto:${encodeURIComponent(s.email)}?subject=${encodeURIComponent(`Re: your ${s.form === 'enquiry' ? 'center hire enquiry' : 'message'} to MPIITECH`)}`;
+  const reply = `mailto:${encodeURIComponent(s.email)}?subject=${encodeURIComponent(s.form === 'career' ? `Your application for ${s.summary} at MPIITECH` : `Re: your ${s.form === 'enquiry' ? 'center hire enquiry' : 'message'} to MPIITECH`)}`;
+  const files = Object.fromEntries(s.fields.filter(f => f.key === 'photo' || f.key === 'resume').map(f => [f.key, f.value]));
   const phone = s.fields.find(f => f.key === 'phone')?.value.replace(/[^\d]/g, '');
   return <div className="stack">
-    <dl className="kv">{s.fields.map(f => <Fragment key={f.key}><dt>{f.label}</dt><dd>{f.value || <span className="muted">Not provided</span>}</dd></Fragment>)}
+    {s.form === 'career' && <div className="applicant">
+      {files.photo && <a href={`/api/admin/applicants/${files.photo}`} target="_blank" rel="noreferrer" title="Open photo">{/* eslint-disable-next-line @next/next/no-img-element -- private admin-only image */}<img src={`/api/admin/applicants/${files.photo}`} alt={`Profile photo of ${s.name}`}/></a>}
+      <div className="stack" style={{ gap: 6 }}><b>{s.name}</b><span className="muted">Applied for {s.summary}</span>
+        {files.resume && <a className="btn sm" href={`/api/admin/applicants/${files.resume}`} download>Download résumé (PDF)</a>}</div>
+    </div>}
+    <dl className="kv">{s.fields.filter(f => f.key !== 'photo' && f.key !== 'resume').map(f => <Fragment key={f.key}><dt>{f.label}</dt><dd>{f.value || <span className="muted">Not provided</span>}</dd></Fragment>)}
       <dt>Email notification</dt><dd>{emailBadge(s.emailStatus) ?? '—'}</dd>
     </dl>
     <div className="row">
       <a className="btn sm" href={reply}>Reply by email</a>
       {phone && <a className="btn ghost sm" href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer">WhatsApp</a>}
       <span className="spacer"/>
-      <label className="row small"><b>Status</b>
+      {s.form !== 'career' && <label className="row small"><b>Status</b>
         <select className="input" style={{ width: 150 }} value={s.status} disabled={action.busy} onChange={e => action.run(() => updateSubmission(s.id, { status: e.target.value as SubmissionStatus }))}>
-          {Object.entries(STATUS_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          {statusesFor(s.form).map(k => <option key={k} value={k}>{STATUS_LABELS[k]}</option>)}
         </select>
-      </label>
+      </label>}
     </div>
+    {s.form === 'career' && <div className="stack" style={{ gap: 8 }}><b className="small">Update status with one click</b>
+      <div className="row" style={{ gap: 8 }}>{statusesFor('career').filter(k => k !== 'new' && k !== 'spam').map(k => <button key={k} className={`btn sm status-btn ${k}`} aria-pressed={s.status === k} disabled={action.busy} onClick={() => action.run(() => updateSubmission(s.id, { status: k as SubmissionStatus }))}>{STATUS_LABELS[k]}</button>)}</div>
+      <span className="small muted">Now: <b>{STATUS_LABELS[s.status] ?? s.status}</b>. Applicants are not emailed when you change their status.</span></div>}
     <label className="f"><span>Internal notes</span><textarea rows={3} value={notes} maxLength={5000} onChange={e => setNotes(e.target.value)} placeholder="Only visible to admins, e.g. “Called on Monday, sent price list.”"/></label>
     <div className="row">
       <button className="btn ghost sm" disabled={action.busy || notes === s.notes} onClick={() => action.run(() => updateSubmission(s.id, { notes }))}>Save notes</button>

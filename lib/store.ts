@@ -11,7 +11,7 @@ export type EmailLogEntry = {
   id: string; createdAt: string; kind: string; to: string[]; subject: string;
   status: EmailStatus; providerId: string; error: string; lastEvent: string; updatedAt: string;
 };
-export type SubmissionStatus = 'new' | 'in_progress' | 'notified' | 'closed' | 'spam';
+export type SubmissionStatus = 'new' | 'in_progress' | 'notified' | 'closed' | 'spam' | 'under_review' | 'interviewed' | 'on_hold' | 'hired' | 'rejected';
 export type SubmissionField = { key: string; label: string; value: string };
 export type Submission = {
   id: string; createdAt: string; form: string; status: SubmissionStatus; name: string; email: string;
@@ -39,6 +39,7 @@ interface Backend {
   setDoc(key: string, value: unknown): Promise<void>;
   putFile(file: StoredFile): Promise<void>;
   getFile(id: string): Promise<StoredFile | null>;
+  deleteFiles(ids: string[]): Promise<void>;
   addEmailLog(entry: EmailLogEntry): Promise<void>;
   updateEmailLog(id: string, patch: Partial<EmailLogEntry>): Promise<void>;
   listEmailLog(o: { status?: string; limit?: number; offset?: number }): Promise<{ items: EmailLogEntry[]; total: number }>;
@@ -92,6 +93,7 @@ function postgresBackend(): Backend {
       const [r] = await run('select id, name, content_type, size, data, created_at from mpi_files where id = $1', [id]);
       return r ? { id, name: String(r.name ?? ''), contentType: String(r.content_type), size: Number(r.size), data: Buffer.from(String(r.data), 'base64'), createdAt: iso(r.created_at) } : null;
     },
+    async deleteFiles(ids) { if (ids.length) await run('delete from mpi_files where id = any($1)', [ids]); },
     async addEmailLog(e) {
       await run('insert into mpi_email_log (id, created_at, kind, recipients, subject, status, provider_id, error, last_event, updated_at) values ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10)',
         [e.id, e.createdAt, e.kind, JSON.stringify(e.to), e.subject, e.status, e.providerId, e.error, e.lastEvent, e.updatedAt]);
@@ -174,6 +176,10 @@ function fileBackend(): Backend {
       const meta = (await read()).files[id]; if (!meta) return null;
       try { return { ...meta, data: await fs.readFile(path.join(dir, 'files', id)) }; } catch { return null; }
     },
+    async deleteFiles(ids) {
+      for (const id of ids.filter(i => /^[a-f0-9-]{36}$/.test(i))) await fs.rm(path.join(dir, 'files', id), { force: true });
+      await mutate(db => { for (const id of ids) delete db.files[id]; });
+    },
     async addEmailLog(e) { await mutate(db => { db.emailLog.push(e); db.emailLog = db.emailLog.slice(-2000); }); },
     async updateEmailLog(id, p) { await mutate(db => { const e = db.emailLog.find(x => x.id === id); if (e) Object.assign(e, Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined)), { updatedAt: new Date().toISOString() }); }); },
     async listEmailLog({ status, limit = 50, offset = 0 }) {
@@ -203,7 +209,7 @@ function fileBackend(): Backend {
 /* ---------------- No storage (read-only defaults) ---------------- */
 const unavailable = async (): Promise<never> => { throw new StorageUnavailableError(); };
 const noneBackend: Backend = {
-  getDocs: async () => ({}), setDoc: unavailable, putFile: unavailable, getFile: async () => null,
+  getDocs: async () => ({}), setDoc: unavailable, putFile: unavailable, getFile: async () => null, deleteFiles: async () => undefined,
   addEmailLog: async () => undefined, updateEmailLog: async () => undefined, listEmailLog: async () => ({ items: [], total: 0 }), clearEmailLog: unavailable,
   addSubmission: unavailable, getSubmission: async () => null, updateSubmission: unavailable, deleteSubmissions: unavailable,
   listSubmissions: async () => ({ items: [], total: 0 }), submissionCounts: async () => []

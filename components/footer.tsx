@@ -12,7 +12,7 @@ export default function Footer({ siteName, footerText, address, phone, email }: 
       </div>
       <nav className="footer-col" aria-label="Footer">
         <h2>Explore</h2>
-        <a href="/#programmes">Programmes</a><a href="/#about">About us</a><Link href="/hire-the-center">Hire the center</Link><Link href="/contact">Contact us</Link>
+        <a href="/#programmes">Programmes</a><a href="/#about">About us</a><Link href="/hire-the-center">Hire the center</Link><Link href="/careers">Careers</Link><Link href="/contact">Contact us</Link>
       </nav>
       <div className="footer-col">
         <h2>Visit</h2>

@@ -138,7 +138,15 @@ export type SubscriberMessages = {
   programmeConfirm: EmailTemplate;
   newsletterConfirm: EmailTemplate;
   programmeNotice: EmailTemplate;
+  applicationConfirm: EmailTemplate;
 };
+
+/** A job opening. `id` is its address: /careers/<id>. */
+export type Job = {
+  id: string; title: string; summary: string; image: string; imageAlt: string; open: boolean;
+  location: string; benefits: string[]; about: string; overview: string; responsibilities: string[]; requirements: string[];
+};
+export type Careers = { eyebrow: string; heading: string; intro: string; closedNote: string; jobs: Job[] };
 
 export type SiteContent = {
   branding: Branding;
@@ -148,10 +156,11 @@ export type SiteContent = {
   forms: Record<FormId, FormDef>;
   contact: ContactInfo;
   messages: SubscriberMessages;
+  careers: Careers;
 };
 
 export type ContentKey = keyof SiteContent;
-export const CONTENT_KEYS: ContentKey[] = ['branding', 'seo', 'code', 'pathways', 'forms', 'contact', 'messages'];
+export const CONTENT_KEYS: ContentKey[] = ['branding', 'seo', 'code', 'pathways', 'forms', 'contact', 'messages', 'careers'];
 
 export type EmailSettings = {
   fromName: string;
@@ -380,7 +389,75 @@ export const DEFAULT_CONTENT: SiteContent = {
       enabled: true,
       subject: '{programme} is now open for applications',
       body: 'Hello,\n\nGood news! You asked us to let you know when {programme} starts at {siteName}. Applications are now open.\n\nApply here: {applyLink}\n\nPlaces may be limited, so we recommend applying soon. Reply to this email if you have any questions.\n\n{siteName}'
+    },
+    applicationConfirm: {
+      enabled: true,
+      subject: 'We received your application for {role}',
+      body: 'Hello {name},\n\nThank you for applying for the {role} position at {siteName}. We’ve received your application and our team will review it. If your profile matches what we’re looking for, we’ll contact you about the next steps.\n\nPlease don’t send a second application for the same role. If you need to correct something, just reply to this email.\n\n{siteName}'
     }
+  },
+  careers: {
+    eyebrow: 'Careers',
+    heading: 'Join our team.',
+    intro: 'Help build the next generation of digital talent. Explore the open roles at the MPIITECH Hub in Modakeke and apply online.',
+    closedNote: 'There are no open roles at the moment. Please check back soon, or contact us to let us know you’re interested.',
+    jobs: [
+      {
+        id: 'program-coordinator', title: 'Program Coordinator', open: true,
+        summary: 'Strategic leader overseeing programs, operations, teams, efficiency, and organizational growth.',
+        image: '/careers/program-coordinator.jpg', imageAlt: 'Colleagues reviewing work together at computers',
+        location: 'Modakeke, Osun State',
+        benefits: ['Competitive salary', 'Leadership and management exposure', 'Career growth opportunities', 'Accommodation may be provided'],
+        about: 'MPIITECH is a distinguished Technology and Innovation Hub and a flagship project of Modakeke Progressive International (MPI), USA, focused on building the next generation of leaders through innovation and technology empowerment.',
+        overview: 'We are seeking a highly organized and proactive professional to oversee operations and ensure the effective delivery of programs and activities within the center.',
+        responsibilities: ['Oversee the daily operations of the center.', 'Plan and coordinate training programs and schedules.', 'Supervise staff, instructors, and facility operations.', 'Build and manage partnerships with schools and organizations.', 'Monitor program performance and prepare reports.', 'Ensure efficient use of resources and facilities.'],
+        requirements: ['Bachelor’s degree or equivalent experience in a relevant field.', 'Minimum of 3 years experience in operations or program management.', 'Strong leadership and organizational skills.', 'Excellent communication and coordination abilities.']
+      },
+      {
+        id: 'it-facility-technician', title: 'IT / Facility Technician', open: true,
+        summary: 'Maintains IT systems and facilities ensuring smooth, reliable operations daily.',
+        image: '/careers/it-facility-technician.jpg', imageAlt: 'A technician repairing a computer motherboard',
+        location: 'Modakeke, Osun State',
+        benefits: ['Competitive salary', 'Hands-on technical experience', 'Exposure to IT systems management', 'Accommodation may be provided'],
+        about: 'MPIITECH is a distinguished Technology and Innovation Hub focused on providing cutting-edge digital learning and innovation programs within a well-maintained and technologically equipped environment.',
+        overview: 'We are seeking a skilled and reliable technician to manage IT systems and ensure smooth operation of all facility infrastructure.',
+        responsibilities: ['Install, maintain, and troubleshoot computers and IT systems.', 'Manage internet connectivity and network infrastructure.', 'Maintain CCTV and security systems.', 'Provide technical support during training sessions.', 'Oversee basic facility maintenance and equipment functionality.'],
+        requirements: ['Diploma or degree in IT, Computer Science, or related field.', 'Experience with networking, hardware, and troubleshooting.', 'Strong problem-solving skills.', 'Basic knowledge of security systems is an advantage.']
+      },
+      {
+        id: 'computer-instructor', title: 'Computer Instructor', open: true,
+        summary: 'Teaches computer skills, guides students, builds practical digital knowledge daily.',
+        image: '/careers/computer-instructor.jpg', imageAlt: 'An instructor helping students at a computer',
+        location: 'Modakeke, Osun State',
+        benefits: ['Competitive salary', 'Teaching and facilitation experience', 'Professional development', 'Accommodation may be provided'],
+        about: 'MPIITECH is a distinguished Technology and Innovation Hub focused on empowering individuals with essential digital skills, preparing them for success in the modern workforce.',
+        overview: 'We are seeking dedicated and passionate instructors to deliver comprehensive, hands-on training in computer and digital skills.',
+        responsibilities: ['Instruct students in Microsoft Word, Excel, PowerPoint, and various internet tools.', 'Conduct practical training sessions and assignments to enhance learning outcomes.', 'Teach introductory web programming, including HTML, CSS, and JavaScript.', 'Monitor and evaluate student progress to ensure effective learning.', 'Prepare detailed lesson plans and training materials.', 'Foster and maintain an engaging and interactive learning environment.', 'Knowledge of hardware concepts is a plus.'],
+        requirements: ['Strong proficiency in computer applications.', 'Previous teaching or training experience is preferred.', 'Excellent communication and presentation skills.']
+      },
+      {
+        id: 'security-guard', title: 'Security Guard', open: true,
+        summary: 'Ensure facility safety by monitoring premises and managing access control.',
+        image: '/careers/security-guard.jpg', imageAlt: 'A security guard in a high-visibility vest',
+        location: 'Modakeke, Osun State',
+        benefits: ['Competitive salary', 'Stable work environment', 'Supportive team', 'Accommodation may be provided'],
+        about: 'MPIITECH is a distinguished Technology and Innovation Hub dedicated to providing a safe and secure environment that supports learning and innovation.',
+        overview: 'We are seeking a vigilant and reliable security guard to protect the center, its people and its equipment.',
+        responsibilities: ['Monitor the premises and manage access control.', 'Keep a record of visitors and report incidents promptly.', 'Patrol the facility regularly to keep people and equipment safe.', 'Support staff and learners during events and training sessions.'],
+        requirements: ['Alert, reliable and disciplined.', 'Previous security experience is an advantage.', 'Good communication skills.']
+      },
+      {
+        id: 'custodian-facility-support', title: 'Custodian (Facility Support)', open: true,
+        summary: 'Maintains cleanliness, supports facility operations, ensures safe environment daily.',
+        image: '/careers/custodian.jpg', imageAlt: 'A custodian mopping a corridor',
+        location: 'Modakeke, Osun State',
+        benefits: ['Competitive salary', 'Stable work environment', 'Supportive team', 'Accommodation may be provided'],
+        about: 'MPIITECH is a distinguished Technology and Innovation Hub dedicated to maintaining a clean, safe, and conducive environment that supports learning and innovation.',
+        overview: 'We are seeking a reliable and detail-oriented individual to maintain cleanliness and order across the facility.',
+        responsibilities: ['Clean classrooms, offices, and common areas.', 'Maintain high hygiene standards across the facility.', 'Assist with setup for training sessions and events.', 'Ensure the environment remains safe and organized.'],
+        requirements: ['Attention to detail.', 'Reliable and hardworking.', 'Previous cleaning or facility support experience is an advantage.']
+      }
+    ]
   }
 };
 
@@ -471,9 +548,10 @@ export function applyLink(p: Pick<Pathway, 'applyUrl'>) {
   return p.applyUrl || portalPage('/apply') || '/contact';
 }
 
-/** Fills {programme}, {siteName}, {applyLink} and {name} in a subscriber email. */
-export function fillTemplate(text: string, values: { programme?: string; siteName: string; applyLink?: string; name?: string }) {
+/** Fills {programme}, {role}, {siteName}, {applyLink} and {name} in a subscriber or applicant email. */
+export function fillTemplate(text: string, values: { programme?: string; role?: string; siteName: string; applyLink?: string; name?: string }) {
   return text
+    .replace(/\{role\}/g, values.role ?? '')
     .replace(/\{programme\}/g, values.programme ?? '')
     .replace(/\{siteName\}/g, values.siteName)
     .replace(/\{applyLink\}/g, values.applyLink ?? '')

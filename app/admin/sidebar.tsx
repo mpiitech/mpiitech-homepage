@@ -8,6 +8,7 @@ const groups: { title: string; links: { href: string; label: string; count?: str
   { title: '', links: [{ href: '/admin', label: 'Overview' }] },
   { title: 'Content', links: [
     { href: '/admin/pathways', label: 'Pathways' },
+    { href: '/admin/careers', label: 'Careers' },
     { href: '/admin/forms', label: 'Forms' },
     { href: '/admin/contact', label: 'Contact page' }
   ] },
@@ -15,6 +16,7 @@ const groups: { title: string; links: { href: string; label: string; count?: str
     { href: '/admin/submissions?form=enquiry', label: 'Center hire enquiries', count: 'enquiry' },
     { href: '/admin/submissions?form=contact', label: 'Contact messages', count: 'contact' },
     { href: '/admin/submissions?form=programme', label: 'Programme interest', count: 'programme' },
+    { href: '/admin/submissions?form=career', label: 'Job applications', count: 'career' },
     { href: '/admin/submissions?form=newsletter', label: 'Newsletter', count: 'newsletter' }
   ] },
   { title: 'Settings', links: [

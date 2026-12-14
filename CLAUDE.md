@@ -10,6 +10,7 @@
 
 ## This site and the portal
 - **mpiitech.com is for reading; portal.mpiitech.com is for doing.** Anything a person signs into or fills in for the centre (sign-in, applications, fees, results, membership cards, certificate checks) lives on the portal, a separate project (`techlordd/Mpiitech`). This site informs and links across.
+- **Exception: job applications.** Applying for a staff role at the centre happens here, on `/careers`, and lands in the admin's "Job applications" inbox. It is recruitment, not a trainee or member task, so it has no sign-in. Applicants' photos and résumés are private: served only to the signed-in admin, never through `/media`.
 - **Do not build a `/login` page here.** One sign-in for the whole centre is what keeps members and trainees from typing their portal password into the wrong box. This site's own admin stays at `/admin/login`.
 - **The names in `PORTAL_PAGES` in `next.config.ts` are reserved.** Those addresses used to be the system's, so emails already sent link to them on this domain, and they are forwarded to the portal. A page built here with one of those names does show (the list is filtered against this site's own routes at build time), but every old link to it then stops reaching the portal. Pick a different name: `/programmes`, not `/apply`.
 - **The list never needs to grow.** New portal pages only ever exist on the portal, so there are no old links to them on this domain.

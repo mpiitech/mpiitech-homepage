@@ -6,7 +6,7 @@ import { z } from 'zod';
 import {
   SESSION_COOKIE, UnauthorisedError, checkCredentials, clearLoginAttempts, createSessionValue, loginRateLimited, requireAdmin, adminConfigured
 } from '@/lib/auth';
-import { PATHWAY_ART, PATHWAY_COLORS, SKILL_ICONS, applyLink, fillTemplate, splitList, type ContentKey, type SiteContent } from '@/lib/content';
+import { PATHWAY_ART, PATHWAY_COLORS, SKILL_ICONS, applyLink, fillTemplate, slugify, splitList, type ContentKey, type SiteContent } from '@/lib/content';
 import { getEmailConfig, isEmail, refreshDeliveryStatus, sendBulk, sendEmail } from '@/lib/email';
 import { absoluteUrl } from '@/lib/seo';
 import { isEmbedUrl, isMapsLink, resolveMapsLink } from '@/lib/maps';
@@ -120,6 +120,38 @@ export async function savePathways(input: unknown) {
   return guarded(async () => { await saveSection('pathways', pathwaysSchema.parse(input)); });
 }
 
+/* ---------- Careers ---------- */
+const lines = (each: number) => z.array(z.string().trim().max(each)).max(30).transform(list => list.filter(Boolean));
+const jobSchema = z.object({
+  id: z.string().trim().regex(/^[a-z0-9-]{1,80}$/), title: required(120), summary: required(300), image: link, imageAlt: text(200), open: z.boolean(),
+  location: text(120), benefits: lines(120), about: text(1200), overview: text(1200), responsibilities: lines(300), requirements: lines(300)
+});
+const careersSchema = z.object({
+  eyebrow: text(80), heading: required(160), intro: text(600), closedNote: text(400),
+  jobs: z.array(jobSchema).max(40).superRefine((items, ctx) => {
+    const titles = new Set<string>(); const ids = new Set<string>();
+    items.forEach((j, i) => {
+      if (titles.has(j.title.toLowerCase())) ctx.addIssue({ code: 'custom', message: `Two roles are called “${j.title}”. Each title must be unique.`, path: [i, 'title'] });
+      if (ids.has(j.id)) ctx.addIssue({ code: 'custom', message: 'Duplicate role id.', path: [i, 'id'] });
+      titles.add(j.title.toLowerCase()); ids.add(j.id);
+    });
+  })
+});
+export async function saveCareers(input: unknown) {
+  return guarded(async () => {
+    const careers = careersSchema.parse(input);
+    // A role added in the dashboard starts with a temporary id; give it an address made from its title.
+    const taken = new Set(careers.jobs.filter(j => !/^role-[a-z0-9]+$/.test(j.id)).map(j => j.id));
+    const jobs = careers.jobs.map(j => {
+      if (!/^role-[a-z0-9]+$/.test(j.id)) return j;
+      const base = slugify(j.title).slice(0, 70) || 'role'; let id = base; let n = 2;
+      while (taken.has(id)) id = `${base}-${n++}`;
+      taken.add(id); return { ...j, id };
+    });
+    await saveSection('careers', { ...careers, jobs });
+  });
+}
+
 /* ---------- Forms ---------- */
 const RESERVED = ['kind', 'consent', 'website', 'submissionId', 'programme'];
 const fieldSchema = z.object({
@@ -219,7 +251,7 @@ export async function clearEmailLog() {
 
 /* ---------- Subscriber emails ---------- */
 const templateSchema = z.object({ enabled: z.boolean(), subject: text(200), body: text(5000) });
-const messagesSchema = z.object({ programmeConfirm: templateSchema, newsletterConfirm: templateSchema, programmeNotice: templateSchema });
+const messagesSchema = z.object({ programmeConfirm: templateSchema, newsletterConfirm: templateSchema, programmeNotice: templateSchema, applicationConfirm: templateSchema });
 export async function saveMessages(input: unknown) {
   return guarded(async () => { await saveSection('messages', messagesSchema.parse(input)); });
 }
@@ -259,7 +291,7 @@ export async function notifySubscribers(input: { pathwayId: string; subject: str
 }
 
 /* ---------- Submissions ---------- */
-const statusSchema = z.enum(['new', 'in_progress', 'notified', 'closed', 'spam']);
+const statusSchema = z.enum(['new', 'in_progress', 'notified', 'closed', 'spam', 'under_review', 'interviewed', 'on_hold', 'hired', 'rejected']);
 export async function updateSubmission(id: string, patch: { status?: SubmissionStatus; notes?: string }) {
   return guarded(async () => {
     const v = z.object({ status: statusSchema.optional(), notes: text(5000).optional() }).parse(patch);
@@ -270,6 +302,13 @@ export async function updateSubmission(id: string, patch: { status?: SubmissionS
 export async function deleteSubmissions(ids: string[]) {
   return guarded(async () => {
     const list = z.array(z.string().min(1).max(80)).min(1).max(500).parse(ids);
+    // Applicants' photos and CVs go with their application.
+    const fileIds: string[] = [];
+    for (const id of list) {
+      const s = await store().getSubmission(id);
+      if (s?.form === 'career') for (const f of s.fields) if ((f.key === 'photo' || f.key === 'resume') && f.value) fileIds.push(f.value);
+    }
+    await store().deleteFiles(fileIds);
     await store().deleteSubmissions(list);
     return `Deleted ${list.length} submission${list.length === 1 ? '' : 's'}.`;
   });

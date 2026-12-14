@@ -24,6 +24,7 @@ export default function Header({ logoUrl, logoAlt, topbarText, portalUrl, sticky
   <button className="menu-toggle" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="main-nav">{open ? 'Close' : 'Menu'}</button>
   <nav id="main-nav" className={open ? 'open' : ''} aria-label="Main navigation" onClick={() => setOpen(false)}>
     <a href="/#programmes">Programmes</a><a href="/#about">About us</a><Link href="/hire-the-center" aria-current={pathname === '/hire-the-center' ? 'page' : undefined}>Hire the center</Link>
+    <Link href="/careers" aria-current={pathname.startsWith('/careers') ? 'page' : undefined}>Careers</Link>
     <Link href="/contact" aria-current={pathname === '/contact' ? 'page' : undefined}>Contact us</Link>
     <a className="button orange" href={portalUrl || '/#portal'}>Portal Login</a>
   </nav></div></header></>;

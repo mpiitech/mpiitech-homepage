@@ -169,6 +169,53 @@ const post = (payload, origin = 'http://localhost:3000') => POST(new Request('ht
   assert.equal((await programmeSubscribers(course)).waiting.length, 0);
   assert.equal((await waitingCounts())[course], undefined);
 
+  // Job applications: files kept privately, checked by content, confirmation sent, repeats ignored.
+  const { POST: apply } = require(path.join(root, 'app/api/careers/apply/route.ts'));
+  const { GET: media } = require(path.join(root, 'app/media/[file]/route.ts'));
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(500, 1)]);
+  const pdf = Buffer.from('%PDF-1.4\n' + 'x'.repeat(500));
+  const application = (over = {}, files = {}) => {
+    const fd = new FormData();
+    const fields = { firstName: 'Ada', lastName: 'Obi', email: 'ada.obi@example.com', phone: '+234 8012345678', role: 'Computer Instructor', country: 'Nigeria', state: 'Osun', city: 'Ife', dob: '1997-10-17', sex: 'Female', bio: 'A passionate teacher with five years of classroom experience.', consent: 'yes', submissionId: uuid(), ...over };
+    for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+    fd.set('photo', new File([files.photo ?? jpeg], 'me.jpg', { type: 'image/jpeg' }));
+    fd.set('resume', new File([files.resume ?? pdf], 'cv.pdf', { type: 'application/pdf' }));
+    return new Request('http://localhost:3000/api/careers/apply', { method: 'POST', headers: { origin: 'http://localhost:3000' }, body: fd });
+  };
+  const beforeApps = sent.length;
+  const good = application();
+  const goodId = (await good.clone().formData()).get('submissionId');
+  const ok = await apply(good); assert.equal(ok.status, 200);
+  const stored = await store().getSubmission(goodId);
+  assert.equal(stored.form, 'career'); assert.equal(stored.status, 'new'); assert.equal(stored.summary, 'Computer Instructor'); assert.equal(stored.name, 'Ada Obi');
+  assert.equal(stored.fields.find(f => f.key === 'phone').value, '+234 8012345678');
+  const photoId = stored.fields.find(f => f.key === 'photo').value; const resumeId = stored.fields.find(f => f.key === 'resume').value;
+  assert.ok((await store().getFile(photoId)).name.startsWith('applicant/') && (await store().getFile(resumeId)).contentType === 'application/pdf');
+  assert.equal((await media(new Request('http://localhost:3000/media/x'), { params: Promise.resolve({ file: photoId }) })).status, 404); // never public
+  assert.equal(sent.length, beforeApps + 2);
+  assert.ok(sent[beforeApps].message.text.includes('Computer Instructor') && sent[beforeApps].message.text.includes('form=career'));
+  assert.deepEqual(JSON.parse(JSON.stringify(sent[beforeApps + 1].message.to)), ['ada.obi@example.com']);
+  assert.equal(sent[beforeApps + 1].message.subject, 'We received your application for Computer Instructor'); assert.ok(sent[beforeApps + 1].message.text.startsWith('Hello Ada,'));
+  // The same person applying again for the same role is told so; nothing more is stored or sent.
+  const again = await apply(application({ email: 'ADA.OBI@example.com' })); assert.equal(again.status, 200); assert.equal((await again.json()).duplicate, true);
+  assert.equal(sent.length, beforeApps + 2); assert.equal((await store().listSubmissions({ form: 'career' })).total, 1);
+  // Bad input
+  assert.equal((await apply(application({ email: 'b@example.com' }, { photo: pdf }))).status, 415);
+  assert.equal((await apply(application({ email: 'b@example.com' }, { resume: jpeg }))).status, 415);
+  assert.equal((await apply(application({ email: 'b@example.com' }, { photo: Buffer.concat([jpeg, Buffer.alloc(1_300_000)]) }))).status, 413);
+  assert.equal((await apply(application({ email: 'b@example.com', dob: '2015-01-01' }))).status, 400);
+  assert.equal((await apply(application({ email: 'b@example.com', role: 'Astronaut' }))).status, 409);
+  assert.equal((await apply(application({ email: 'b@example.com', bio: 'short' }))).status, 400);
+  assert.equal((await apply(application({ email: 'b@example.com', website: 'spam' }))).status, 200);
+  assert.equal((await store().listSubmissions({ form: 'career' })).total, 1); assert.equal(sent.length, beforeApps + 2);
+  // A closed role stops taking applications.
+  const careers = structuredClone(DEFAULT_CONTENT.careers); careers.jobs.find(j => j.title === 'Computer Instructor').open = false;
+  await store().setDoc('careers', careers);
+  assert.equal((await apply(application({ email: 'c@example.com' }))).status, 409);
+  await store().setDoc('careers', DEFAULT_CONTENT.careers);
+  // Deleting an application's files removes them.
+  await store().deleteFiles([photoId, resumeId]); assert.equal(await store().getFile(photoId), null);
+
   fs.rmSync(dataDir, { recursive: true, force: true });
-  process.stdout.write('PASS: validation, consent, dates, options, origin, missing config, storage fallback, four form types, recipients, per-form routing, hidden fields, auto-reply, subscriber confirmations, duplicate sign-ups, active programmes, reply-to, zero computers, idempotency, retries, honeypot, provider failure, delivery log and subscriber notices. No emails sent.\n');
+  process.stdout.write('PASS: validation, consent, dates, options, origin, missing config, storage fallback, four form types, recipients, per-form routing, hidden fields, auto-reply, subscriber confirmations, duplicate sign-ups, job applications, active programmes, reply-to, zero computers, idempotency, retries, honeypot, provider failure, delivery log and subscriber notices. No emails sent.\n');
 })().catch(error => { fs.rmSync(dataDir, { recursive: true, force: true }); process.stderr.write(String(error.stack || error) + '\n'); process.exitCode = 1; });

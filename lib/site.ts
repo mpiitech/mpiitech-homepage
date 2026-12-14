@@ -4,12 +4,13 @@ import { unstable_cache } from 'next/cache';
 import { store } from './store';
 import {
   CONTENT_KEYS, DEFAULT_CONTENT, DEFAULT_EMAIL_SETTINGS, normaliseSkill, withDefaults,
-  type ContentKey, type EmailSettings, type FormDef, type FormField, type FormId, type Pathway, type SiteContent
+  type ContentKey, type EmailSettings, type FormDef, type FormField, type FormId, type Job, type Pathway, type SiteContent
 } from './content';
 
 export const CONTENT_TAG = 'site-content';
 
 const fieldDefaults: FormField = { id: '', key: '', label: '', type: 'text', placeholder: '', help: '', required: false, visible: true, options: [], width: 'half', min: null, max: null, locked: false };
+const jobDefaults: Job = { id: '', title: '', summary: '', image: '', imageAlt: '', open: true, location: '', benefits: [], about: '', overview: '', responsibilities: [], requirements: [] };
 const pathwayDefaults: Pathway = { id: '', title: '', description: '', details: '', skills: [], image: '', imageAlt: '', color: 'auto', art: 'auto', featured: false, visible: true, notify: true, active: false, applyUrl: '' };
 
 function normaliseForm(id: FormId, stored: unknown): FormDef {
@@ -18,6 +19,11 @@ function normaliseForm(id: FormId, stored: unknown): FormDef {
     ...form, id,
     sections: form.sections.map(section => ({ ...section, fields: section.fields.map(f => withDefaults(fieldDefaults, f)) }))
   };
+}
+
+function normaliseCareers(stored: unknown): SiteContent['careers'] {
+  const careers = withDefaults(DEFAULT_CONTENT.careers, stored);
+  return { ...careers, jobs: Array.isArray((stored as { jobs?: unknown } | undefined)?.jobs) ? careers.jobs.map(j => withDefaults(jobDefaults, j)) : DEFAULT_CONTENT.careers.jobs };
 }
 
 export function normaliseContent(docs: Record<string, unknown>): SiteContent {
@@ -29,7 +35,8 @@ export function normaliseContent(docs: Record<string, unknown>): SiteContent {
     pathways: Array.isArray(docs.pathways) ? docs.pathways.map(p => { const pathway = withDefaults(pathwayDefaults, p); return { ...pathway, skills: pathway.skills.map(normaliseSkill) }; }) : DEFAULT_CONTENT.pathways,
     forms: { enquiry: normaliseForm('enquiry', forms.enquiry), contact: normaliseForm('contact', forms.contact) },
     contact: withDefaults(DEFAULT_CONTENT.contact, docs.contact),
-    messages: withDefaults(DEFAULT_CONTENT.messages, docs.messages)
+    messages: withDefaults(DEFAULT_CONTENT.messages, docs.messages),
+    careers: normaliseCareers(docs.careers)
   };
 }
 
