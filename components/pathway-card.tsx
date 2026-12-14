@@ -1,4 +1,4 @@
-import { applyLink, pathwayArt, pathwayColor, type Pathway } from '@/lib/content';
+import { applyLink, pathwayIsOpen, pathwayArt, pathwayColor, type Pathway } from '@/lib/content';
 import { CardActions, NotifyButton } from './card-actions';
 import { ArrowIcon, PathwayScene } from './illustrations';
 
@@ -13,11 +13,12 @@ const ART_LABELS = {
 export default function PathwayCard({ pathway: p, index }: { pathway: Pathway; index: number }) {
   const number = String(index + 1).padStart(2, '0');
   const art = pathwayArt(p);
+  const open = pathwayIsOpen(p);
   const hasMore = Boolean(p.details || p.skills.some(s => s.description));
-  return <article className={`path-card tone-${pathwayColor(p, index)} ${p.active ? 'is-active' : ''}`} aria-labelledby={`path-${p.id}`}>
+  return <article className={`path-card tone-${pathwayColor(p, index)} ${open ? 'is-active' : ''}`} aria-labelledby={`path-${p.id}`}>
     <div className="path-top">
       <div className="path-text">
-        <div className="path-meta"><span className="path-num" aria-label={`Pathway ${number}`}>{number}</span><StatusBadge active={p.active}/></div>
+        <div className="path-meta"><span className="path-num" aria-label={`Pathway ${number}`}>{number}</span><StatusBadge active={open}/></div>
         <h3 id={`path-${p.id}`}>{p.title}</h3>
         <p>{p.description}</p>
         {p.skills.length > 0 && <ul className="path-tags" aria-label="Skills you will learn">{p.skills.slice(0, 4).map((s, i) => <li key={i}>{s.title}</li>)}{p.skills.length > 4 && <li>+{p.skills.length - 4} more</li>}</ul>}
@@ -27,12 +28,12 @@ export default function PathwayCard({ pathway: p, index }: { pathway: Pathway; i
         {p.image ? <img src={p.image} alt={p.imageAlt} loading="lazy"/> : <PathwayScene name={art} label={ART_LABELS[art]}/>}
       </div>
     </div>
-    {(hasMore || p.active || p.notify) && <CardActions className="path-actions" panelClassName="path-panel"
+    {(hasMore || open || p.notify) && <CardActions className="path-actions" panelClassName="path-panel"
       panel={hasMore && <>
         {p.details && <p>{p.details}</p>}
         {p.skills.length > 0 && <ol>{p.skills.map((s, i) => <li key={i}><b>{s.title}</b>{s.description && <span>{s.description}</span>}</li>)}</ol>}
       </>}
-      trailing={p.active ? <a className="apply-button" href={applyLink(p)}>Apply now<span className="pill-arrow"><ArrowIcon/></span></a> : p.notify && <NotifyButton programme={p.title}/>}/>}
+      trailing={open ? <a className="apply-button" href={applyLink(p)}>Apply now<span className="pill-arrow"><ArrowIcon/></span></a> : p.notify && <NotifyButton programme={p.title}/>}/>}
   </article>;
 }
 

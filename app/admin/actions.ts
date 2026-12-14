@@ -108,7 +108,9 @@ const pathwaySchema = z.object({
   id: z.string().trim().regex(/^[a-z0-9-]{1,80}$/), title: required(120), description: required(600), details: text(2000),
   skills: z.array(z.object({ title: text(200), description: text(300), icon: z.enum(SKILL_ICONS) })).max(20).transform(list => list.filter(x => x.title)),
   image: link, imageAlt: text(200), color: z.enum(PATHWAY_COLORS), art: z.enum(PATHWAY_ART), featured: z.boolean(), visible: z.boolean(), notify: z.boolean(), active: z.boolean(), applyUrl: link,
-  applyMethod: z.enum(APPLY_METHODS), howToApply: text(3000)
+  applyMethod: z.enum(APPLY_METHODS), howToApply: text(3000), fee: text(120),
+  startDate: z.string().trim().refine(v => !v || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Choose a valid date'),
+  deadline: z.string().trim().refine(v => !v || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Choose a valid date')
 });
 const pathwaysSchema = z.array(pathwaySchema).max(30).superRefine((items, ctx) => {
   const titles = new Set<string>(); const ids = new Set<string>();

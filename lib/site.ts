@@ -11,7 +11,7 @@ export const CONTENT_TAG = 'site-content';
 
 const fieldDefaults: FormField = { id: '', key: '', label: '', type: 'text', placeholder: '', help: '', required: false, visible: true, options: [], width: 'half', min: null, max: null, locked: false };
 const jobDefaults: Job = { kind: 'job', deadline: '', opens: '', announce: false, announcement: '', id: '', title: '', summary: '', image: '', imageAlt: '', open: true, location: '', benefits: [], about: '', overview: '', responsibilities: [], requirements: [] };
-const pathwayDefaults: Pathway = { id: '', title: '', description: '', details: '', skills: [], image: '', imageAlt: '', color: 'auto', art: 'auto', featured: false, visible: true, notify: true, active: false, applyUrl: '', applyMethod: 'online', howToApply: '' };
+const pathwayDefaults: Pathway = { id: '', title: '', description: '', details: '', skills: [], image: '', imageAlt: '', color: 'auto', art: 'auto', featured: false, visible: true, notify: true, active: false, applyUrl: '', applyMethod: 'online', howToApply: '', fee: '', startDate: '', deadline: '' };
 
 /**
  * The defaults a stored pathway is filled from. A built-in pathway saved before a

@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
-import { DEFAULT_IN_PERSON_STEPS, PATHWAY_ART, PATHWAY_COLORS, SKILL_ICONS, type Pathway, type PathwayArt, type PathwayColor, type PathwaySkill, type SkillIcon } from '@/lib/content';
+import { DEFAULT_IN_PERSON_STEPS, pathwayIsOpen, PATHWAY_ART, PATHWAY_COLORS, SKILL_ICONS, type Pathway, type PathwayArt, type PathwayColor, type PathwaySkill, type SkillIcon } from '@/lib/content';
 import { savePathways } from '../../actions';
 import { ImageField, SaveBar, SelectField, TextArea, TextField, Toggle, newKey, useEditor } from '../../ui';
 
@@ -17,7 +17,7 @@ export default function PathwaysEditor({ initial, interest, portalUrl }: { initi
   };
   const add = () => {
     const id = newKey('pathway');
-    setValue(list => [...list, { id, title: '', description: '', details: '', skills: [], image: '', imageAlt: '', color: 'auto', art: 'auto', featured: false, visible: true, notify: true, active: false, applyUrl: '', applyMethod: 'online', howToApply: '' }]);
+    setValue(list => [...list, { id, title: '', description: '', details: '', skills: [], image: '', imageAlt: '', color: 'auto', art: 'auto', featured: false, visible: true, notify: true, active: false, applyUrl: '', applyMethod: 'online', howToApply: '', fee: '', startDate: '', deadline: '' }]);
     setOpen(id);
   };
   let number = 0;
@@ -34,7 +34,7 @@ export default function PathwaysEditor({ initial, interest, portalUrl }: { initi
           </div>
           <div className="title" onClick={() => setOpen(isOpen ? null : p.id)}>
             <b>{p.title || 'Untitled pathway'}</b>
-            <small>{label} · {p.active ? <b style={{ color: 'var(--green)' }}>Active – accepting applications</b> : 'Coming soon'}{interest[p.title] ? ` · ${interest[p.title]} waiting to hear` : ''}{!p.active && !p.notify ? ' · notifications off' : ''}</small>
+            <small>{label} · {pathwayIsOpen(p) ? <b style={{ color: 'var(--green)' }}>Active – accepting applications</b> : p.active ? 'Closed: deadline passed' : 'Coming soon'}{interest[p.title] ? ` · ${interest[p.title]} waiting to hear` : ''}{!p.active && !p.notify ? ' · notifications off' : ''}</small>
           </div>
           {(interest[p.title] ?? 0) > 0 && <Link className="btn ghost sm" href={`/admin/pathways/notify?id=${encodeURIComponent(p.id)}`}>Notify subscribers ({interest[p.title]})</Link>}
           <Toggle label="Visible" checked={p.visible} onChange={visible => set(p.id, { visible })}/>
@@ -60,6 +60,12 @@ export default function PathwaysEditor({ initial, interest, portalUrl }: { initi
               hint="In person: “Apply now” opens a page on this website that explains how to apply at the centre, with your address and opening hours from Contact page."/>}
             {p.active && p.applyMethod === 'in-person' && <TextArea label="How to apply — the steps (one per line)" value={p.howToApply} rows={5} max={3000} onChange={howToApply => set(p.id, { howToApply })}
               placeholder={DEFAULT_IN_PERSON_STEPS} hint={<>Each line becomes a numbered step. Leave empty to use the wording shown in grey. {p.id && <a href={`/how-to-apply/${p.id}`} target="_blank" rel="noopener noreferrer">See the page</a>} (save first).</>}/>}
+            {p.active && p.applyMethod === 'in-person' && <div className="grid2">
+              <TextField label="Fee (optional)" value={p.fee} max={120} onChange={fee => set(p.id, { fee })} placeholder="e.g. ₦15,000, or Free" hint="Shown as written. Keep it the same as the fee on the portal."/>
+              <TextField label="Classes start on (optional)" type="date" value={p.startDate} onChange={startDate => set(p.id, { startDate })} hint="Leave empty if the date is not fixed yet."/>
+              <TextField label="Applications close on (optional)" type="date" value={p.deadline} onChange={deadline => set(p.id, { deadline })}
+                hint="After this day (Nigerian time) the card shows “Coming soon” instead of “Apply now”, and the page says applications have closed. Leave empty for no deadline."/>
+            </div>}
             {p.active
               ? p.applyMethod === 'online' && <TextField label="“Apply now” link" value={p.applyUrl} max={2000} onChange={applyUrl => set(p.id, { applyUrl })} placeholder={portalUrl || '/contact'}
                   hint={`Where applicants go, e.g. your application form. Leave empty to use ${portalUrl ? 'the portal’s application form' : 'the Contact us page'}.`}/>

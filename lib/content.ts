@@ -81,6 +81,12 @@ export type Pathway = {
   applyMethod: ApplyMethod;
   /** The in-person steps, one per line. Empty shows `DEFAULT_IN_PERSON_STEPS`. */
   howToApply: string;
+  /** Shown on the how-to-apply page, e.g. “₦15,000” or “Free”. Empty: not shown. */
+  fee: string;
+  /** YYYY-MM-DD, Lagos. Empty: not shown. */
+  startDate: string;
+  /** YYYY-MM-DD, Lagos. Applications close at the end of this day; empty means no deadline. */
+  deadline: string;
 };
 
 export const APPLY_METHODS = ['online', 'in-person'] as const;
@@ -266,7 +272,7 @@ export const DEFAULT_CONTENT: SiteContent = {
         { title: 'Using the internet and staying safe online', description: 'Explore the internet, find useful information, and learn how to stay safe.', icon: 'internet' },
         { title: 'An introduction to programming', description: 'Understand the basics of coding and start building simple projects.', icon: 'code' }
       ],
-      featured: true, visible: true, notify: true, active: true, applyUrl: '', applyMethod: 'in-person', howToApply: ''
+      featured: true, visible: true, notify: true, active: true, applyUrl: '', applyMethod: 'in-person', howToApply: '', fee: '', startDate: '', deadline: ''
     },
     {
       id: 'full-stack-web-development', title: 'Full-Stack Web Development',
@@ -277,7 +283,7 @@ export const DEFAULT_CONTENT: SiteContent = {
         { title: 'JavaScript', description: 'Make pages interactive with buttons, games, and forms.', icon: 'code' },
         { title: 'Databases', description: 'Store and organise the information behind a website.', icon: 'data' }
       ],
-      featured: false, visible: true, notify: true, active: false, applyUrl: '', applyMethod: 'online', howToApply: ''
+      featured: false, visible: true, notify: true, active: false, applyUrl: '', applyMethod: 'online', howToApply: '', fee: '', startDate: '', deadline: ''
     },
     {
       id: 'network-administration-security', title: 'Network Administration & Security',
@@ -288,7 +294,7 @@ export const DEFAULT_CONTENT: SiteContent = {
         { title: 'System Administration', description: 'Set up, manage, and troubleshoot computers and users.', icon: 'computer' },
         { title: 'Cyber Security', description: 'Protect devices, data, and people from online threats.', icon: 'security' }
       ],
-      featured: false, visible: true, notify: true, active: false, applyUrl: '', applyMethod: 'online', howToApply: ''
+      featured: false, visible: true, notify: true, active: false, applyUrl: '', applyMethod: 'online', howToApply: '', fee: '', startDate: '', deadline: ''
     },
     {
       id: 'data-analytics-python', title: 'Data Analytics with Python',
@@ -299,7 +305,7 @@ export const DEFAULT_CONTENT: SiteContent = {
         { title: 'Data Analysis', description: 'Clean, sort, and explore real data to find answers.', icon: 'data' },
         { title: 'Data Visualization', description: 'Turn numbers into clear charts and stories.', icon: 'data' }
       ],
-      featured: false, visible: true, notify: true, active: false, applyUrl: '', applyMethod: 'online', howToApply: ''
+      featured: false, visible: true, notify: true, active: false, applyUrl: '', applyMethod: 'online', howToApply: '', fee: '', startDate: '', deadline: ''
     },
     {
       id: 'ai-engineering', title: 'AI Engineering',
@@ -310,7 +316,7 @@ export const DEFAULT_CONTENT: SiteContent = {
         { title: 'Prompt Engineering', description: 'Give AI tools clear instructions to get useful results.', icon: 'ai' },
         { title: 'Build AI Projects', description: 'Create simple apps and assistants that solve real problems.', icon: 'code' }
       ],
-      featured: false, visible: true, notify: true, active: false, applyUrl: '', applyMethod: 'online', howToApply: ''
+      featured: false, visible: true, notify: true, active: false, applyUrl: '', applyMethod: 'online', howToApply: '', fee: '', startDate: '', deadline: ''
     }
   ],
   forms: {
@@ -512,6 +518,9 @@ export const todayInLagos = (now = new Date()) => new Intl.DateTimeFormat('en-CA
 
 /** A role takes applications while it is switched on, its opening day (if any) has come and its deadline (if any) has not passed. Days are Lagos time; a role closes at the end of its deadline day. */
 export const jobIsOpen = (job: Pick<Job, 'open' | 'deadline'> & { opens?: string }, now = new Date()) => job.open && (!job.opens || todayInLagos(now) >= job.opens) && (!job.deadline || todayInLagos(now) <= job.deadline);
+
+/** Accepting applications: switched on, and its deadline (if any) has not passed. Closes at the end of the deadline day, Lagos time, like a job. */
+export const pathwayIsOpen = (p: Pick<Pathway, 'active' | 'deadline'>, now = new Date()) => p.active && (!p.deadline || todayInLagos(now) <= p.deadline);
 
 /** Whole days from today (Lagos) until a YYYY-MM-DD date; 0 on the day itself. */
 export const daysUntil = (day: string, now = new Date()) => Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${todayInLagos(now)}T00:00:00Z`)) / 86_400_000);

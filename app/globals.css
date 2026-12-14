@@ -607,3 +607,9 @@ html.sticky-header .job-aside{top:104px}
 .apply-steps p{margin:0;font-size:17px}
 .apply-step-num{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--orange-ink);color:white;font-weight:800}
 .apply-steps-note{margin-top:22px}
+.apply-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:0 0 30px}
+.apply-facts>div{background:white;border:1px solid var(--line);border-left:4px solid var(--orange);border-radius:var(--r-md);padding:14px 16px}
+.apply-facts dt{font-size:12px;text-transform:uppercase;letter-spacing:.14em;font-weight:800;color:var(--orange-ink)}
+.apply-facts dd{margin:4px 0 0;font-size:19px;font-weight:800;color:var(--navy)}
+.apply-facts small{display:block;font-size:14px;font-weight:600;color:#3d6b2e;margin-top:2px}
+.apply-closed{font-size:16px}
