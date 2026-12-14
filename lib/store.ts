@@ -46,7 +46,7 @@ interface Backend {
   clearEmailLog(): Promise<void>;
   addSubmission(s: Submission): Promise<void>;
   getSubmission(id: string): Promise<Submission | null>;
-  updateSubmission(id: string, patch: Partial<Pick<Submission, 'status' | 'notes' | 'emailStatus'>>): Promise<void>;
+  updateSubmission(id: string, patch: Partial<Pick<Submission, 'status' | 'notes' | 'emailStatus' | 'fields'>>): Promise<void>;
   deleteSubmissions(ids: string[]): Promise<void>;
   listSubmissions(o: ListOptions): Promise<{ items: Submission[]; total: number }>;
   submissionCounts(): Promise<{ form: string; status: string; count: number }[]>;
@@ -119,8 +119,8 @@ function postgresBackend(): Backend {
       return r ? toSubmission(r) : null;
     },
     async updateSubmission(id, p) {
-      await run('update mpi_submissions set status = coalesce($2, status), notes = coalesce($3, notes), email_status = coalesce($4, email_status), updated_at = now() where id = $1',
-        [id, p.status ?? null, p.notes ?? null, p.emailStatus ?? null]);
+      await run('update mpi_submissions set status = coalesce($2, status), notes = coalesce($3, notes), email_status = coalesce($4, email_status), fields = coalesce($5::jsonb, fields), updated_at = now() where id = $1',
+        [id, p.status ?? null, p.notes ?? null, p.emailStatus ?? null, p.fields ? JSON.stringify(p.fields) : null]);
     },
     async deleteSubmissions(ids) { await run('delete from mpi_submissions where id = any($1)', [ids]); },
     async listSubmissions({ form, status, q: search, limit = 50, offset = 0 }) {

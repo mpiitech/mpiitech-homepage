@@ -260,6 +260,46 @@ const post = (payload, origin = 'http://localhost:3000') => POST(new Request('ht
   await r2.remove(c, [`applicants/${appId}/photo.jpg`, `applicants/${appId}/resume.pdf`]); assert.ok(!bucket.has(`applicants/${appId}/photo.jpg`));
   global.fetch = realFetch; for (const k of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET']) delete process.env[k];
 
+  // Importing old applications from the Formidable export: careful CSV reading, statuses, repeat-safe, files fetched later.
+  const imp = require(path.join(root, 'lib/formidable-import.ts'));
+  const header = '"First Name","Last Name","Preferred Username","Select Role","Email Address","Phone no","State","City","Country","Date of birth","Sex","Short Bio","Profile Photo","Attach Resume","User ID","Job Status","Timestamp","Last Updated","Created By","Updated By","Entry Status","IP","ID","Key"';
+  const old = (id, extra = {}) => { const v = { first: 'Test', last: 'Person', role: 'Computer Instructor', email: `t${id}@example.com`, phone: '08012345678', dob: '1995-05-05', bio: 'Line one, with a comma\nand a "quoted" second line', photo: `https://www.modakeke.org/?dpg_file=${id}1`, resume: `https://www.modakeke.org/?dpg_file=${id}2`, status: 'Under Review', ts: '2026-05-12 08:04:04', ...extra }; return `"${v.first}","${v.last}","user${id}","${v.role}","${v.email}","${v.phone}","Osun","Ife","Nigeria","${v.dob}","Male","${v.bio.replace(/"/g, '""')}","${v.photo}","${v.resume}","","${v.status}","${v.ts}","${v.ts}","","","0","1.2.3.4","${id}","k${id}"`; };
+  const csv = [header, old(501), old(502, { status: 'Hired', phone: '7065800090' }), old(503, { status: '', dob: '2099-01-01' }), old(504, { role: 'Security Guard', email: 't501@example.com' }), ''].join('\n') + '\n"","","","","","","","","","","","","","","","","","","","","","","",""';
+  assert.deepEqual(imp.parseCsv('a,"b,c"\n"x\ny","z""q"\n'), [['a', 'b,c'], ['x\ny', 'z"q']]);
+  assert.equal(imp.normalisePhone('07065807095'), '+234 7065807095'); assert.equal(imp.normalisePhone('7065800090'), '+234 7065800090'); assert.equal(imp.normalisePhone('+44 7700 900123'), '+44 7700 900123');
+  assert.equal(imp.legacyId('4030'), imp.legacyId('4030')); assert.notEqual(imp.legacyId('4030'), imp.legacyId('4031')); assert.ok(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(imp.legacyId('4030')));
+  const read = imp.readEntries(csv); assert.equal(read.entries.length, 4); assert.deepEqual(read.problems, []);
+  const e502 = read.entries.find(e => e.oldId === '502').submission;
+  assert.equal(e502.status, 'hired'); assert.equal(e502.fields.find(f => f.key === 'phone').value, '+234 7065800090'); assert.equal(e502.createdAt, '2026-05-12T07:04:04.000Z'); assert.ok(e502.fields.find(f => f.key === 'bio').value.includes('\nand a "quoted"'));
+  assert.equal(read.entries.find(e => e.oldId === '503').submission.status, 'new'); assert.ok(read.entries.find(e => e.oldId === '503').warnings[0].includes('looks wrong'));
+  assert.ok(imp.readEntries('a,b\n1,2').problems[0].includes('doesn’t look like'));
+  const careerBefore = (await store().listSubmissions({ form: 'career' })).total;
+  const pv = await imp.previewImport(csv); assert.equal(pv.fresh, 4); assert.equal(pv.byStatus.under_review, 2); assert.equal((await store().listSubmissions({ form: 'career' })).total, careerBefore); // a preview saves nothing
+  const run1 = await imp.importEntries(csv); assert.equal(run1.added, 4); const run2 = await imp.importEntries(csv); assert.equal(run2.added, 0); assert.equal(run2.skipped, 4);
+  assert.equal((await store().listSubmissions({ form: 'career' })).total, careerBefore + 4);
+  // Files: found through the old site's public media API, checked by content, stored privately; failures are recorded, not fatal.
+  const realFetch2 = global.fetch; const asked = [];
+  global.fetch = async input => {
+    const url = String(input); asked.push(url);
+    const media = /wp-json\/wp\/v2\/media\/(\d+)$/.exec(url);
+    if (media) return Response.json({ source_url: `https://www.modakeke.org/wp-content/uploads/formidable/21/f${media[1]}${media[1].endsWith('2') ? '.pdf' : '@-1429525142-scaled.jpg'}` });
+    if (url.includes('/f5011@')) return new Response(Buffer.from('not an image at all'), { headers: { 'content-type': 'image/jpeg' } }); // 501's photo link is bad
+    if (url.endsWith('.pdf')) return new Response(pdf, { headers: { 'content-type': 'application/pdf' } });
+    if (url.endsWith('.jpg')) return new Response(jpeg, { headers: { 'content-type': 'image/jpeg' } });
+    return new Response('', { status: 404 });
+  };
+  let prog; let rounds = 0; const failures = [];
+  do { prog = await imp.fetchLegacyFiles(3); failures.push(...prog.failed); rounds++; } while (prog.remaining > 0 && rounds < 10);
+  assert.equal(prog.remaining, 0); assert.equal(failures.length, 1); assert.ok(failures[0].problem.includes('not a JPG or PNG'));
+  const filed2 = await store().getSubmission(imp.legacyId('502'));
+  const ph2 = filed2.fields.find(f => f.key === 'photo').value; const rs2 = filed2.fields.find(f => f.key === 'resume').value;
+  assert.ok((await store().getFile(ph2)).name.startsWith('applicant/') && (await store().getFile(rs2)).contentType === 'application/pdf'); // private, never /media
+  assert.ok((await store().getSubmission(imp.legacyId('501'))).fields.some(f => f.key === 'photoError'));
+  const askedBefore = asked.length; assert.equal((await imp.fetchLegacyFiles(3)).done, 0); assert.equal(asked.length, askedBefore); // nothing left to do, nothing requested
+  assert.equal(await imp.oldSiteIsOpen(), true);
+  assert.ok(asked.every(u => u.startsWith('https://www.modakeke.org/'))); // only ever the old site
+  global.fetch = realFetch2;
+
   fs.rmSync(dataDir, { recursive: true, force: true });
-  process.stdout.write('PASS: validation, consent, dates, options, origin, missing config, storage fallback, four form types, recipients, per-form routing, hidden fields, auto-reply, subscriber confirmations, duplicate sign-ups, job applications, direct R2 uploads, active programmes, reply-to, zero computers, idempotency, retries, honeypot, provider failure, delivery log and subscriber notices. No emails sent.\n');
+  process.stdout.write('PASS: validation, consent, dates, options, origin, missing config, storage fallback, four form types, recipients, per-form routing, hidden fields, auto-reply, subscriber confirmations, duplicate sign-ups, job applications, direct R2 uploads, old application import, active programmes, reply-to, zero computers, idempotency, retries, honeypot, provider failure, delivery log and subscriber notices. No emails sent.\n');
 })().catch(error => { fs.rmSync(dataDir, { recursive: true, force: true }); process.stderr.write(String(error.stack || error) + '\n'); process.exitCode = 1; });

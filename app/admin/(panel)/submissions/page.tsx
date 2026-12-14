@@ -37,7 +37,7 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
   return <>
     <PageHead title={TITLES[form][0]} description={TITLES[form][1]}>
       {(form === 'enquiry' || form === 'contact') && <Link className="btn ghost" href={`/admin/forms?form=${form}`}>Edit form</Link>}
-      {form === 'career' && <Link className="btn ghost" href="/admin/careers">Manage roles</Link>}
+      {form === 'career' && <><Link className="btn ghost" href="/admin/careers">Manage roles</Link><Link className="btn ghost" href="/admin/careers/import">Import old applications</Link></>}
       <a className="btn ghost" href={`/api/admin/export?${exportParams}`}>Download CSV</a>
     </PageHead>
     {storageKind() === 'none' && <div className="notice warn"><b>Submissions are not being saved</b>No database is connected, so form submissions are only emailed. Connect a Postgres database (DATABASE_URL) to keep them here.</div>}

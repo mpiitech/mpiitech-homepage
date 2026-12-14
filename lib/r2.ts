@@ -62,6 +62,12 @@ export async function firstBytes(c: R2Config, key: string, count = 16): Promise<
   return new Uint8Array(await response.arrayBuffer());
 }
 
+/** Stores a file in the bucket from the server. */
+export async function put(c: R2Config, key: string, data: Uint8Array, contentType: string) {
+  const response = await fetch(sign(c, 'PUT', key, { headers: { 'content-type': contentType } }), { method: 'PUT', headers: { 'content-type': contentType }, body: data as unknown as BodyInit });
+  if (!response.ok) throw new Error(`R2 upload failed (${response.status})`);
+}
+
 /** Copies a file inside the bucket, without downloading it. */
 export async function copy(c: R2Config, from: string, to: string) {
   const source = `/${c.bucket}/${from.split('/').map(enc).join('/')}`;
