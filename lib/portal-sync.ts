@@ -1,14 +1,26 @@
-// Job and internship applications are handled on the portal (Recruitment), not only in this site's inbox.
-// This site still takes the application, because applying for a job needs no sign-in. Once it is saved here,
-// the portal is told, and the portal comes back for the details and files over the routes under /api/portal.
+// Job and internship applications are handled on the portal (Recruitment), and center hire enquiries and
+// contact messages on its Website enquiries page, not only in this site's inbox. This site still takes them,
+// because none of them needs a sign-in. Once one is saved here, the portal is told, and the portal comes back
+// for the details (and an application's files) over the routes under /api/portal. Programme interest is not
+// sent: the portal reads that list from here when it is opened, because the "now open" email goes from here.
 // One shared secret, PORTAL_SYNC_SECRET, set on both projects. Without it nothing is sent and those routes
 // answer 404, so the site carries on exactly as before.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { after } from 'next/server';
 import { portalPage } from './content';
 
-/** Entries the portal takes: staff roles and the paid internship. */
+/** Entries the portal's Recruitment takes: staff roles and the paid internship. */
 export const PORTAL_FORMS = ['career', 'internship'] as const;
+
+/** Entries the portal's Website enquiries page takes: center hire and the contact form. */
+export const ENQUIRY_FORMS = ['enquiry', 'contact'] as const;
+
+/** Which kind of entry the portal is being told about, and where it is told. */
+export type PortalEntry = 'application' | 'enquiry';
+const PORTAL_ROUTES: Record<PortalEntry, string> = {
+  application: '/api/website/applications',
+  enquiry: '/api/website/enquiries'
+};
 
 /** Decided entries stay in this site's inbox as history; only open ones are offered to the portal. */
 export const SETTLED_STATUSES = ['hired', 'rejected', 'closed', 'spam'];
@@ -29,27 +41,27 @@ export function fromPortal(request: Request): boolean {
 export const notFound = () => new Response('Not found', { status: 404 });
 
 /**
- * Tells the portal a new application has arrived. Best effort: if the portal is down, the application is
- * still saved here, and "Bring in website applications" on the portal's Recruitment page picks it up later.
+ * Tells the portal a new entry has arrived. Best effort: if the portal is down, the entry is still saved
+ * here, and the "Bring in" button on the portal's page for it picks it up later.
  */
-export async function notifyPortal(id: string): Promise<void> {
+export async function notifyPortal(id: string, entry: PortalEntry = 'application'): Promise<void> {
   const secret = portalSyncSecret();
   if (!secret) return;
   try {
-    const response = await fetch(portalPage('/api/website/applications'), {
+    const response = await fetch(portalPage(PORTAL_ROUTES[entry]), {
       method: 'POST',
       headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' },
       body: JSON.stringify({ id }),
       signal: AbortSignal.timeout(25_000)
     });
-    if (!response.ok) console.error(`Portal did not take application ${id}: ${response.status}`);
+    if (!response.ok) console.error(`Portal did not take ${entry} ${id}: ${response.status}`);
   } catch (error) {
-    console.error(`Could not reach the portal for application ${id}:`, error instanceof Error ? error.message : error);
+    console.error(`Could not reach the portal for ${entry} ${id}:`, error instanceof Error ? error.message : error);
   }
 }
 
-/** Sends the notice once the applicant has had their answer. Does nothing at all while the link is not set up. */
-export function tellPortalLater(id: string) {
+/** Sends the notice once the sender has had their answer. Does nothing at all while the link is not set up. */
+export function tellPortalLater(id: string, entry: PortalEntry = 'application') {
   if (!portalSyncSecret()) return;
-  after(() => notifyPortal(id));
+  after(() => notifyPortal(id, entry));
 }
