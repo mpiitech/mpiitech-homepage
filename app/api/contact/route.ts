@@ -6,6 +6,7 @@ import { absoluteUrl } from '@/lib/seo';
 import { submissionText, validateForm } from '@/lib/form-validation';
 import { getContent } from '@/lib/site';
 import { store, storageKind, type Submission, type SubmissionField } from '@/lib/store';
+import { tellPortalLater } from '@/lib/portal-sync';
 import { alreadySubscribed } from '@/lib/subscribers';
 
 export const runtime = 'nodejs';
@@ -78,6 +79,8 @@ export async function POST(request: Request) {
         const submission: Submission = { id, createdAt: now, updatedAt: now, form: data.kind, status: 'new', name, email: data.email, summary, fields, notes: '', emailStatus: 'pending' };
         await store().addSubmission(submission);
         stored = true;
+        // Center hire enquiries and contact messages are also handled on the portal.
+        if (data.kind === 'enquiry' || data.kind === 'contact') tellPortalLater(id, 'enquiry');
       } catch (error) { console.error('Could not store submission:', error instanceof Error ? error.message : error); }
     }
 
