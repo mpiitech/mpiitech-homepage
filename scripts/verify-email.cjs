@@ -177,7 +177,9 @@ const post = (payload, origin = 'http://localhost:3000') => POST(new Request('ht
   const application = (over = {}, files = {}) => {
     const fd = new FormData();
     const fields = { firstName: 'Ada', lastName: 'Obi', email: 'ada.obi@example.com', phone: '+234 8012345678', role: 'Computer Instructor', country: 'Nigeria', state: 'Osun', city: 'Ife', dob: '1997-10-17', sex: 'Female', bio: 'A passionate teacher with five years of classroom experience.', consent: 'yes', submissionId: uuid(), ...over };
-    for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+    const { availableDays = ['Saturday', 'Monday'], ...rest } = fields;
+    for (const [k, v] of Object.entries(rest)) fd.set(k, v);
+    for (const day of availableDays) fd.append('availableDays', day);
     fd.set('photo', new File([files.photo ?? jpeg], 'me.jpg', { type: 'image/jpeg' }));
     fd.set('resume', new File([files.resume ?? pdf], 'cv.pdf', { type: 'application/pdf' }));
     return new Request('http://localhost:3000/api/careers/apply', { method: 'POST', headers: { origin: 'http://localhost:3000' }, body: fd });
@@ -189,6 +191,7 @@ const post = (payload, origin = 'http://localhost:3000') => POST(new Request('ht
   const stored = await store().getSubmission(goodId);
   assert.equal(stored.form, 'career'); assert.equal(stored.status, 'new'); assert.equal(stored.summary, 'Computer Instructor'); assert.equal(stored.name, 'Ada Obi');
   assert.equal(stored.fields.find(f => f.key === 'phone').value, '+234 8012345678');
+  assert.equal(stored.fields.find(f => f.key === 'availableDays').value, 'Monday, Saturday'); // put back in week order
   const photoId = stored.fields.find(f => f.key === 'photo').value; const resumeId = stored.fields.find(f => f.key === 'resume').value;
   assert.ok((await store().getFile(photoId)).name.startsWith('applicant/') && (await store().getFile(resumeId)).contentType === 'application/pdf');
   assert.equal((await media(new Request('http://localhost:3000/media/x'), { params: Promise.resolve({ file: photoId }) })).status, 404); // never public
@@ -206,6 +209,7 @@ const post = (payload, origin = 'http://localhost:3000') => POST(new Request('ht
   assert.equal((await apply(application({ email: 'b@example.com', dob: '2015-01-01' }))).status, 400);
   assert.equal((await apply(application({ email: 'b@example.com', role: 'Astronaut' }))).status, 409);
   assert.equal((await apply(application({ email: 'b@example.com', bio: 'short' }))).status, 400);
+  assert.equal((await apply(application({ email: 'b@example.com', availableDays: [] }))).status, 400); // no day chosen
   assert.equal((await apply(application({ email: 'b@example.com', website: 'spam' }))).status, 200);
   assert.equal((await store().listSubmissions({ form: 'career' })).total, 1); assert.equal(sent.length, beforeApps + 2);
   // A closed role stops taking applications.
@@ -232,7 +236,8 @@ const post = (payload, origin = 'http://localhost:3000') => POST(new Request('ht
   const internApp = (over = {}, skills = ['UI/UX Design', 'Data Analysis'], files = {}) => {
     const fd = new FormData();
     const f = { kind: 'internship', role: 'Paid Internship Programme', firstName: 'Kemi', lastName: 'Bello', email: 'kemi@example.com', phone: '+234 8012345678', gender: 'Female', institution: 'OAU', faculty: 'Technology', department: 'Computer Science', level: 'Undergraduate', gradYear: String(new Date().getFullYear() + 1), experience: 'Class projects', priorActivity: 'No', facilitating: 'I am willing to learn', availability: 'Yes, I am available all three days.', commuting: 'Ife', portfolio: 'https://example.com/me', consentConduct: 'yes', consentData: 'yes', consentAccurate: 'yes', consent: 'yes', submissionId: uuid(), ...over };
-    for (const [k, v] of Object.entries(f)) fd.set(k, v); for (const k of skills) fd.append('skills', k);
+    const { availableDays = ['Friday', 'Saturday', 'Sunday'], ...rest } = f;
+    for (const [k, v] of Object.entries(rest)) fd.set(k, v); for (const k of skills) fd.append('skills', k); for (const day of availableDays) fd.append('availableDays', day);
     fd.set('resume', new File([files.resume ?? pdf], 'cv.pdf', { type: 'application/pdf' }));
     return new Request('http://localhost:3000/api/careers/apply', { method: 'POST', headers: { origin: 'http://localhost:3000' }, body: fd });
   };
@@ -245,6 +250,9 @@ const post = (payload, origin = 'http://localhost:3000') => POST(new Request('ht
   assert.equal((await store().listSubmissions({ form: 'career' })).total, jobsNow); // never lands in the job inbox
   const dupI = await apply(internApp({ email: 'KEMI@example.com' })); assert.equal((await dupI.json()).duplicate, true); assert.equal(sent.length, internBefore + 2);
   assert.equal((await apply(internApp({ email: 'b1@example.com' }, []))).status, 400); // no skills chosen
+  assert.equal(iSub.fields.find(f => f.key === 'availableDays').value, 'Friday, Saturday, Sunday');
+  assert.equal((await apply(internApp({ email: 'b5@example.com', availableDays: [] }))).status, 400); // no day chosen
+  assert.equal((await apply(internApp({ email: 'b6@example.com', availableDays: ['Funday'] }))).status, 400); // not a day
   assert.equal((await apply(internApp({ email: 'b2@example.com' }, ['Other']))).status, 400); // "Other" needs saying what
   assert.equal((await apply(internApp({ email: 'b3@example.com', consentData: '' }))).status, 400);
   assert.equal((await apply(internApp({ email: 'b4@example.com', gradYear: '2001' }))).status, 400);
@@ -282,7 +290,7 @@ const post = (payload, origin = 'http://localhost:3000') => POST(new Request('ht
   assert.equal((await askUpload({ kind: 'resume', contentType: 'image/png', size: 10 })).status, 415);
   assert.equal((await askUpload({ kind: 'resume', contentType: 'application/pdf', size: 11_000_000 })).status, 413);
   assert.equal((await askUpload({ kind: 'photo', contentType: 'image/gif', size: 10 })).status, 400);
-  const r2App = (over, keys) => { const fd = new FormData(); const f = { firstName: 'Tunde', lastName: 'Ade', email: 'tunde@example.com', phone: '+234 8012345678', role: 'Program Coordinator', country: 'Nigeria', state: 'Lagos', city: 'Ikeja', dob: '1990-03-04', sex: 'Male', bio: 'Operations manager with six years running training programmes.', consent: 'yes', submissionId: uuid(), ...keys, ...over }; for (const [k, v] of Object.entries(f)) fd.set(k, v); return new Request('http://localhost:3000/api/careers/apply', { method: 'POST', headers: { origin: 'http://localhost:3000' }, body: fd }); };
+  const r2App = (over, keys) => { const fd = new FormData(); const f = { firstName: 'Tunde', lastName: 'Ade', email: 'tunde@example.com', phone: '+234 8012345678', role: 'Program Coordinator', country: 'Nigeria', state: 'Lagos', city: 'Ikeja', dob: '1990-03-04', sex: 'Male', bio: 'Operations manager with six years running training programmes.', consent: 'yes', submissionId: uuid(), ...keys, ...over }; for (const [k, v] of Object.entries(f)) fd.set(k, v); fd.append('availableDays', 'Tuesday'); return new Request('http://localhost:3000/api/careers/apply', { method: 'POST', headers: { origin: 'http://localhost:3000' }, body: fd }); };
   const bigPdf = Buffer.concat([pdf, Buffer.alloc(6_000_000)]); // far over Vercel's limit, fine for R2
   const photoKey = await browserUpload('photo', jpeg, 'image/jpeg'); const resumeKey = await browserUpload('resume', bigPdf, 'application/pdf');
   const app = r2App({}, { photoKey, resumeKey }); const appId = (await app.clone().formData()).get('submissionId');

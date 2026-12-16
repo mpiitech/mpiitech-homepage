@@ -1,7 +1,7 @@
 // Server side of the paid internship application: checks the answers, files the CV, saves the application and sends the emails.
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { PENDING_KEY, formatSize, limitsFor, sniff } from './careers';
+import { PENDING_KEY, formatSize, limitsFor, readDays, sniff } from './careers';
 import { fillTemplate, jobIsOpen } from './content';
 import { sendEmail } from './email';
 import { AVAILABILITY, CONSENTS, FACILITATING, GENDERS, LEVELS, OTHER_SKILL, SKILLS, YES_NO } from './internship';
@@ -40,6 +40,8 @@ export async function handleInternship(request: Request, form: FormData, text: R
   const allowed = new Set<string>([...SKILLS, OTHER_SKILL]);
   if (!picked.length || picked.some(s => !allowed.has(s))) return fail('Please choose at least one area you have skills or experience in.', 400);
   if (picked.includes(OTHER_SKILL) && !data.skillsOther) return fail('Please say which other area you have skills or experience in.', 400);
+  const days = readDays(form.getAll('availableDays'));
+  if (!days) return fail('Please choose at least one day you are available.', 400);
 
   const content = await getContent();
   const job = content.careers.jobs.find(j => j.kind === 'internship' && jobIsOpen(j) && j.title === data.role);
@@ -83,7 +85,7 @@ export async function handleInternship(request: Request, form: FormData, text: R
     { key: 'level', label: 'Level of study', value: data.level }, { key: 'gradYear', label: 'Expected graduation year', value: data.gradYear },
     { key: 'skills', label: 'Skills and experience areas', value: skills }, { key: 'experience', label: 'Experience described', value: data.experience },
     { key: 'priorActivity', label: 'Previous volunteering or internship', value: data.priorActivity }, { key: 'facilitating', label: 'Comfortable helping with training', value: data.facilitating },
-    { key: 'availability', label: 'Available Fri, Sat and Sun', value: data.availability }, { key: 'commuting', label: 'Commuting from', value: data.commuting },
+    { key: 'availability', label: 'Available Fri, Sat and Sun', value: data.availability }, { key: 'availableDays', label: 'Available days', value: days }, { key: 'commuting', label: 'Commuting from', value: data.commuting },
     { key: 'portfolio', label: 'Portfolio / work samples', value: data.portfolio }, { key: 'declarations', label: 'Declarations', value: `Accepted: ${Object.values(CONSENTS).length} of ${Object.values(CONSENTS).length} (conduct and safeguarding, data consent, accuracy)` }
   ];
   let ref: string; const made: string[] = [];

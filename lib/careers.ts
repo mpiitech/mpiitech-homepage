@@ -34,3 +34,16 @@ export function ageOn(dob: string, today = new Date()): number | null {
   if (today.getUTCMonth() + 1 < mo || (today.getUTCMonth() + 1 === mo && today.getUTCDate() < d)) age--;
   return age >= 0 ? age : null;
 }
+
+/** The days an applicant can pick on either application form, in the order they are always shown and stored. */
+export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
+
+/**
+ * The days ticked on a form, checked and put back in week order, or null when none or an unknown one was sent.
+ * Stored as one line ("Monday, Wednesday, Saturday") so the inbox and the portal show it like any other answer.
+ */
+export function readDays(values: unknown[]): string | null {
+  const picked = new Set(values.filter((v): v is string => typeof v === 'string'));
+  if (!picked.size || [...picked].some(d => !(WEEKDAYS as readonly string[]).includes(d))) return null;
+  return WEEKDAYS.filter(d => picked.has(d)).join(', ');
+}

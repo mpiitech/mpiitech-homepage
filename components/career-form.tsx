@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BODY_MAX_BYTES, MIN_AGE, PHOTO_MAX_BYTES, SEXES, formatSize, limitsFor } from '@/lib/careers';
 import { COUNTRY_NAMES, NIGERIA_STATES } from '@/lib/countries';
+import { AvailableDays } from './available-days';
 import { PhoneInput } from './phone-input';
 import { sendApplication, uploadDirect, type ApplyResult } from './career-upload';
 
@@ -28,6 +29,7 @@ export default function CareerForm({ roles, role, direct }: { roles: string[]; r
   const limits = limitsFor(direct);
   const uploaded = useRef(new Map<File, string>()); // files already in R2, so a retry doesn't upload them again
   const [country, setCountry] = useState('Nigeria');
+  const [days, setDays] = useState<string[]>([]);
   const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null);
   const [resume, setResume] = useState<File | null>(null);
   const [fileError, setFileError] = useState('');
@@ -54,6 +56,7 @@ export default function CareerForm({ roles, role, direct }: { roles: string[]; r
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!days.length) return setStatus('Please choose at least one day you are available.');
     if (!photo) return setStatus('Please attach a profile photo.');
     if (!resume) return setStatus('Please attach your résumé as a PDF.');
     if (!direct && photo.file.size + resume.size > BODY_MAX_BYTES - 100_000) return setStatus('Your files are too large to send together. Please use a smaller résumé.');
@@ -103,6 +106,7 @@ export default function CareerForm({ roles, role, direct }: { roles: string[]; r
     </div></fieldset>
     <fieldset><legend>3. Your application</legend><div className="form-grid">
       <div className="field-wrap full"><label className="field" htmlFor="c-role">Role you are applying for{req}</label><select id="c-role" name="role" required defaultValue={roles.includes(role) ? role : ''}><option value="" disabled>Select a role</option>{roles.map(r => <option key={r}>{r}</option>)}</select></div>
+      <AvailableDays id="c-days" value={days} onChange={setDays}/>
       <div className="field-wrap full"><label className="field" htmlFor="c-bio">Short bio{req}</label><textarea id="c-bio" name="bio" required minLength={20} maxLength={1500} rows={5} placeholder="Tell us about yourself, your experience, and why you’d like to join MPIITECH."/></div>
       <div className="field-wrap"><span className="field" id="c-photo-label">Profile photo{req}</span>
         <label className="file-drop" htmlFor="c-photo">

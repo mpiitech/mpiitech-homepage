@@ -4,12 +4,14 @@ import { useRef, useState, type FormEvent } from 'react';
 import { formatSize, limitsFor } from '@/lib/careers';
 import { AVAILABILITY, CONSENTS, FACILITATING, GENDERS, LEVELS, OTHER_SKILL, SKILLS, YES_NO } from '@/lib/internship';
 import { sendApplication, uploadDirect, type ApplyResult } from './career-upload';
+import { AvailableDays } from './available-days';
 import { PhoneInput } from './phone-input';
 
 export default function InternshipForm({ role, direct }: { role: string; direct: boolean }) {
   const limits = limitsFor(direct);
   const year = new Date().getFullYear();
   const [skills, setSkills] = useState<string[]>([]);
+  const [days, setDays] = useState<string[]>([]);
   const [resume, setResume] = useState<File | null>(null);
   const [fileError, setFileError] = useState('');
   const [status, setStatus] = useState('');
@@ -30,6 +32,7 @@ export default function InternshipForm({ role, direct }: { role: string; direct:
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!skills.length) return setStatus('Please choose at least one area you have skills or experience in.');
+    if (!days.length) return setStatus('Please choose at least one day you are available.');
     if (!resume) return setStatus('Please attach your CV as a PDF.');
     const body = new FormData(event.currentTarget);
     body.delete('skills'); skills.forEach(s => body.append('skills', s));
@@ -87,6 +90,7 @@ export default function InternshipForm({ role, direct }: { role: string; direct:
     </div></fieldset>
     <fieldset><legend>4. Availability</legend><div className="form-grid">
       <div className="field-wrap full"><span className="field">Are you available for on-site internship activities at the MPIITECH Hub every Friday, Saturday and Sunday?{req}</span>{radios('availability', AVAILABILITY)}</div>
+      <AvailableDays id="i-days" value={days} onChange={setDays}/>
       <div className="field-wrap full"><label className="field" htmlFor="i-from">Where will you be commuting from? (area and town)</label><input id="i-from" name="commuting" maxLength={150}/></div>
     </div></fieldset>
     <fieldset><legend>5. Documents</legend><div className="form-grid">

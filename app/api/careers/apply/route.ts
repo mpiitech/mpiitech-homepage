@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { COUNTRY_NAMES } from '@/lib/countries';
-import { BODY_MAX_BYTES, MIN_AGE, PENDING_KEY, SEXES, ageOn, formatSize, limitsFor, sniff } from '@/lib/careers';
+import { BODY_MAX_BYTES, MIN_AGE, PENDING_KEY, SEXES, ageOn, formatSize, limitsFor, readDays, sniff } from '@/lib/careers';
 import { fillTemplate, jobIsOpen } from '@/lib/content';
 import { handleInternship } from '@/lib/internship-intake';
 import { sendEmail } from '@/lib/email';
@@ -47,6 +47,8 @@ export async function POST(request: Request) {
     }
     const data = parsed.data;
     if (data.website) return NextResponse.json({ success: true }); // Honeypot: nothing stored or sent.
+    const days = readDays(form.getAll('availableDays'));
+    if (!days) return fail('Please choose at least one day you are available.', 400);
 
     const content = await getContent();
     const job = content.careers.jobs.find(j => j.kind === 'job' && jobIsOpen(j) && j.title === data.role);
@@ -102,7 +104,7 @@ export async function POST(request: Request) {
       { key: 'role', label: 'Role applied for', value: job.title }, { key: 'firstName', label: 'First name', value: data.firstName }, { key: 'lastName', label: 'Surname', value: data.lastName },
       { key: 'email', label: 'Email address', value: data.email }, { key: 'phone', label: 'Phone / WhatsApp number', value: data.phone },
       { key: 'country', label: 'Country', value: data.country }, { key: 'state', label: 'State', value: data.state }, { key: 'city', label: 'City', value: data.city },
-      { key: 'dob', label: 'Date of birth', value: data.dob }, { key: 'sex', label: 'Sex', value: data.sex }, { key: 'bio', label: 'Short bio', value: data.bio }
+      { key: 'dob', label: 'Date of birth', value: data.dob }, { key: 'sex', label: 'Sex', value: data.sex }, { key: 'availableDays', label: 'Available days', value: days }, { key: 'bio', label: 'Short bio', value: data.bio }
     ];
     // Private files: in R2 under applicants/, or in the database with names starting "applicant/" (which keeps them out of /media).
     let photoRef: string; let resumeRef: string; const made: string[] = [];
