@@ -7,11 +7,11 @@ import {
   SESSION_COOKIE, UnauthorisedError, checkCredentials, clearLoginAttempts, createSessionValue, loginRateLimited, requireAdmin, adminConfigured
 } from '@/lib/auth';
 import { APPLY_METHODS, DEFAULT_CONTENT, LEGACY_JOB_IDS, PATHWAY_ART, PATHWAY_COLORS, SKILL_ICONS, applyLink, fillTemplate, slugify, splitList, type ContentKey, type SiteContent } from '@/lib/content';
-import { getEmailConfig, isEmail, refreshDeliveryStatus, sendBulk, sendEmail } from '@/lib/email';
+import { getEmailConfig, isEmail, refreshDeliveryStatus, sendEmail } from '@/lib/email';
 import { absoluteUrl } from '@/lib/seo';
 import { r2Config, remove as r2Remove } from '@/lib/r2';
 import { isEmbedUrl, isMapsLink, resolveMapsLink } from '@/lib/maps';
-import { programmeSubscribers } from '@/lib/subscribers';
+import { sendProgrammeNotice } from '@/lib/subscribers';
 import { CONTENT_TAG, getEmailSettings, loadContent, saveContent, saveEmailSettings } from '@/lib/site';
 import { StorageUnavailableError, store, type SubmissionStatus } from '@/lib/store';
 
@@ -288,14 +288,11 @@ export async function notifySubscribers(input: { pathwayId: string; subject: str
       return `Test sent to ${v.testTo}. Nobody else was emailed.`;
     }
 
-    const { waiting, waitingRequests } = await programmeSubscribers(pathway.title);
-    if (!waiting.length) return 'Nobody is waiting for this programme, so nothing was sent.';
-    const result = await sendBulk({ kind: 'programme-notice', subject, text: body, idempotencyKey: `mpiitech-notice-${v.sendId}` }, waiting);
-    const reached = new Set(result.sent.map(e => e.toLowerCase()));
-    for (const s of waitingRequests) if (reached.has(s.email.trim().toLowerCase())) await store().updateSubmission(s.id, { status: 'notified' });
-    if (result.error && !result.sent.length) throw new ActionError(`Nothing was sent. ${result.error}`);
-    if (result.error) throw new ActionError(`Sent to ${result.sent.length} of ${waiting.length} people, then Resend stopped: ${result.error}. The ${result.failed.length} not reached are still waiting; try again later to send to them.`);
-    return `Sent to ${result.sent.length} ${result.sent.length === 1 ? 'person' : 'people'}. They are now marked as Notified.`;
+    const result = await sendProgrammeNotice(pathway.title, { subject, text: body, idempotencyKey: `mpiitech-notice-${v.sendId}` });
+    if (!result.waiting) return 'Nobody is waiting for this programme, so nothing was sent.';
+    if (result.error && !result.sent) throw new ActionError(`Nothing was sent. ${result.error}`);
+    if (result.error) throw new ActionError(`Sent to ${result.sent} of ${result.waiting} people, then Resend stopped: ${result.error}. The ${result.failed} not reached are still waiting; try again later to send to them.`);
+    return `Sent to ${result.sent} ${result.sent === 1 ? 'person' : 'people'}. They are now marked as Notified.`;
   });
 }
 

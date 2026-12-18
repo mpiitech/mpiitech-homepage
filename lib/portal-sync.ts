@@ -22,6 +22,15 @@ const PORTAL_ROUTES: Record<PortalEntry, string> = {
   enquiry: '/api/website/enquiries'
 };
 
+/**
+ * Worked on the portal while the link is set up: the portal tells this site when it moves one (see
+ * /api/portal/status), and the programme interest list is worked from its Programme interest page. Their tabs
+ * here carry no “new” count then, because nobody works them here and the count would never go down.
+ * The newsletter is not on the portal and keeps its count.
+ */
+export const HANDLED_ON_PORTAL = [...PORTAL_FORMS, ...ENQUIRY_FORMS, 'programme'] as const;
+export const handledOnPortal = (form: string) => Boolean(portalSyncSecret()) && (HANDLED_ON_PORTAL as readonly string[]).includes(form);
+
 /** Decided entries stay in this site's inbox as history; only open ones are offered to the portal. */
 export const SETTLED_STATUSES = ['hired', 'rejected', 'closed', 'spam'];
 

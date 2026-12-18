@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { getEmailConfig } from '@/lib/email';
 import { siteUrl } from '@/lib/seo';
 import { loadContent } from '@/lib/site';
+import { handledOnPortal } from '@/lib/portal-sync';
 import { store, storageKind } from '@/lib/store';
 import { PageHead } from '../ui';
 import { FORM_LABELS, formatDate } from '../format';
@@ -25,8 +26,8 @@ export default async function Overview() {
   return <>
     <PageHead title="Overview" description="Everything on the MPIITECH website at a glance."><a className="btn ghost" href="/" target="_blank" rel="noreferrer">View website ↗</a></PageHead>
     <div className="grid4" style={{ marginBottom: 18 }}>
-      <Link className="stat" href="/admin/submissions?form=enquiry"><span>Center hire enquiries</span><b>{count('enquiry', 'new')}</b><small>new · {count('enquiry')} total</small></Link>
-      <Link className="stat" href="/admin/submissions?form=contact"><span>Contact messages</span><b>{count('contact', 'new')}</b><small>new · {count('contact')} total</small></Link>
+      <Link className="stat" href="/admin/submissions?form=enquiry"><span>Center hire enquiries</span><b>{count('enquiry', 'new')}</b><small>{handledOnPortal('enquiry') ? 'not picked up on the portal' : 'new'} · {count('enquiry')} total</small></Link>
+      <Link className="stat" href="/admin/submissions?form=contact"><span>Contact messages</span><b>{count('contact', 'new')}</b><small>{handledOnPortal('contact') ? 'not picked up on the portal' : 'new'} · {count('contact')} total</small></Link>
       <Link className="stat" href="/admin/submissions?form=programme"><span>Programme interest</span><b>{count('programme')}</b><small>notification requests</small></Link>
       <Link className="stat" href="/admin/submissions?form=newsletter"><span>Newsletter</span><b>{count('newsletter')}</b><small>subscription requests</small></Link>
     </div>

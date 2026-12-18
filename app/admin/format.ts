@@ -3,8 +3,8 @@ export const STATUS_LABELS: Record<string, string> = { new: 'New', in_progress: 
 
 /** The statuses that make sense for each kind of submission, in the order shown. */
 export const STATUSES_FOR: Record<string, string[]> = {
-  career: ['new', 'under_review', 'interviewed', 'on_hold', 'hired', 'rejected', 'spam'],
-  internship: ['new', 'under_review', 'interviewed', 'on_hold', 'hired', 'rejected', 'spam'],
+  career: ['new', 'under_review', 'interviewed', 'on_hold', 'hired', 'rejected', 'closed', 'spam'],
+  internship: ['new', 'under_review', 'interviewed', 'on_hold', 'hired', 'rejected', 'closed', 'spam'],
   default: ['new', 'in_progress', 'notified', 'closed', 'spam']
 };
 /** Job and internship applications are reviewed the same way, with résumés and hiring steps. */

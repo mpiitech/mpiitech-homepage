@@ -4,7 +4,7 @@ import { PageHead } from '../../ui';
 import { FORM_LABELS, isApplication, statusLabel, statusesFor } from '../../format';
 import SubmissionsTable from './table';
 import { portalPage } from '@/lib/content';
-import { portalSyncSecret } from '@/lib/portal-sync';
+import { handledOnPortal, portalSyncSecret } from '@/lib/portal-sync';
 
 export const metadata = { title: 'Submissions' };
 const PAGE_SIZE = 25;
@@ -45,10 +45,10 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
       <a className="btn ghost" href={`/api/admin/export?${exportParams}`}>Download CSV</a>
     </PageHead>
     {storageKind() === 'none' && <div className="notice warn"><b>Submissions are not being saved</b>No database is connected, so form submissions are only emailed. Connect a Postgres database (DATABASE_URL) to keep them here.</div>}
-    {isApplication(form) && portalSyncSecret() && <div className="notice"><b>These applications are handled on the portal</b>Each one is also sent to <a href={portalPage('/recruitment')} target="_blank" rel="noreferrer">Recruitment on the portal</a>, where Administrators and the Programme Manager move applicants along and Administrators hire. A status or note changed here does not change there.</div>}
-    {(form === 'enquiry' || form === 'contact') && portalSyncSecret() && <div className="notice"><b>These are handled on the portal</b>Each one is also sent to <a href={portalPage('/enquiries')} target="_blank" rel="noreferrer">Website enquiries on the portal</a>, where Administrators and Reception reply and close them. A status or note changed here does not change there.</div>}
-    {form === 'programme' && portalSyncSecret() && <div className="notice"><b>The portal reads this list</b>The Programme Manager sees who is waiting on <a href={portalPage('/admissions/interest')} target="_blank" rel="noreferrer">Programme interest on the portal</a>. The “now open” email is still sent from here, under Pathways.</div>}
-    <div className="tabs">{FORMS.map(f => <Link key={f} href={`/admin/submissions?form=${f}`} className={f === form ? 'active' : ''}>{FORM_LABELS[f]}{count(f, 'new') > 0 && <span className="badge orange">{count(f, 'new')} new</span>}</Link>)}</div>
+    {isApplication(form) && portalSyncSecret() && <div className="notice"><b>These applications are handled on the portal</b>Each one is also sent to <a href={portalPage('/recruitment')} target="_blank" rel="noreferrer">Recruitment on the portal</a>, where Administrators and the Programme Manager move applicants along and Administrators hire. When they move somebody there, the status here follows by itself, so there is nothing to tidy here. A status or note changed here does not change there.</div>}
+    {(form === 'enquiry' || form === 'contact') && portalSyncSecret() && <div className="notice"><b>These are handled on the portal</b>Each one is also sent to <a href={portalPage('/enquiries')} target="_blank" rel="noreferrer">Website enquiries on the portal</a>, where Administrators and Reception reply and close them. When they move one there, the status here follows by itself, so there is nothing to tidy here. A status or note changed here does not change there.</div>}
+    {form === 'programme' && portalSyncSecret() && <div className="notice"><b>The portal reads this list</b>The Programme Manager sees who is waiting on <a href={portalPage('/admissions/interest')} target="_blank" rel="noreferrer">Programme interest on the portal</a>. The “now open” email can be sent from there with “Tell them it’s open”, or from here under Pathways; either way the people reached are marked Notified here.</div>}
+    <div className="tabs">{FORMS.map(f => <Link key={f} href={`/admin/submissions?form=${f}`} className={f === form ? 'active' : ''}>{FORM_LABELS[f]}{count(f, 'new') > 0 && !handledOnPortal(f) && <span className="badge orange">{count(f, 'new')} new</span>}</Link>)}</div>
     <form className="row" style={{ marginBottom: 14 }} action="/admin/submissions">
       <input type="hidden" name="form" value={form}/>
       <select className="input" style={{ width: 170 }} name="status" defaultValue={status} aria-label="Status">
