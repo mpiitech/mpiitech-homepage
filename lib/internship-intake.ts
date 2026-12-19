@@ -47,8 +47,27 @@ export async function handleInternship(request: Request, form: FormData, text: R
   const job = content.careers.jobs.find(j => j.kind === 'internship' && jobIsOpen(j) && j.title === data.role);
   if (!job) return fail('Applications for this programme have closed. Please refresh the page.', 409);
 
-  // The CV arrives one of two ways: already in R2 (uploaded straight from the browser), or attached to this request.
-  const bucket = r2Config(); const max = limitsFor(Boolean(bucket)).resume;
+  // The photo and the CV arrive one of two ways: already in R2 (uploaded straight from the browser), or attached to this request.
+  const bucket = r2Config(); const limits = limitsFor(Boolean(bucket)); const max = limits.resume;
+  let photo: { key: string } | { bytes: Buffer }; let photoKind: 'jpeg' | 'png';
+  if (bucket) {
+    const key = String(text.photoKey ?? '');
+    if (!PENDING_KEY.test(key) || !/\.(jpg|png)$/.test(key)) return fail('Please attach a profile photo.', 400);
+    let found, kind;
+    try { found = await r2.head(bucket, key); kind = found ? sniff(await r2.firstBytes(bucket, key)) : null; }
+    catch (error) { console.error('R2 check failed:', error instanceof Error ? error.message : error); return fail('We could not check your photo. Please try again shortly.', 502); }
+    if (!found) return fail('Your profile photo did not finish uploading. Please choose it again.', 400);
+    if (found.size > limits.photo) return fail(`Your photo is too large (${formatSize(found.size)}). The limit is ${formatSize(limits.photo)}.`, 413);
+    if (kind !== 'jpeg' && kind !== 'png') return fail('Your profile photo must be a JPG or PNG image.', 415);
+    photo = { key }; photoKind = kind;
+  } else {
+    const file = form.get('photo');
+    if (!(file instanceof File) || !file.size) return fail('Please attach a profile photo.', 400);
+    if (file.size > limits.photo) return fail(`Your photo is too large (${formatSize(file.size)}). The limit is ${formatSize(limits.photo)}.`, 413);
+    const bytes = Buffer.from(await file.arrayBuffer()); const kind = sniff(bytes);
+    if (kind !== 'jpeg' && kind !== 'png') return fail('Your profile photo must be a JPG or PNG image.', 415);
+    photo = { bytes }; photoKind = kind;
+  }
   let source: { key: string } | { bytes: Buffer };
   if (bucket) {
     const key = String(text.resumeKey ?? '');
@@ -88,21 +107,23 @@ export async function handleInternship(request: Request, form: FormData, text: R
     { key: 'availability', label: 'Available Fri, Sat and Sun', value: data.availability }, { key: 'availableDays', label: 'Available days', value: days }, { key: 'commuting', label: 'Commuting from', value: data.commuting },
     { key: 'portfolio', label: 'Portfolio / work samples', value: data.portfolio }, { key: 'declarations', label: 'Declarations', value: `Accepted: ${Object.values(CONSENTS).length} of ${Object.values(CONSENTS).length} (conduct and safeguarding, data consent, accuracy)` }
   ];
-  let ref: string; const made: string[] = [];
+  let ref: string; let photoRef: string; const made: string[] = [];
+  const photoExt = photoKind === 'png' ? 'png' : 'jpg';
   try {
-    if (bucket && 'key' in source) {
-      ref = `applicants/${id}/resume.pdf`;
-      await r2.copy(bucket, source.key, ref);
-      await r2.remove(bucket, [source.key]).catch(() => undefined); // the 1-day cleanup rule catches any left behind
-    } else if ('bytes' in source) {
-      ref = newId(); made.push(ref);
+    if (bucket && 'key' in source && 'key' in photo) {
+      ref = `applicants/${id}/resume.pdf`; photoRef = `applicants/${id}/photo.${photoExt}`;
+      await r2.copy(bucket, source.key, ref); await r2.copy(bucket, photo.key, photoRef);
+      await r2.remove(bucket, [source.key, photo.key]).catch(() => undefined); // the 1-day cleanup rule catches any left behind
+    } else if ('bytes' in source && 'bytes' in photo) {
+      ref = newId(); photoRef = newId(); made.push(ref, photoRef);
       await store().putFile({ id: ref, name: `applicant/cv-${full.replace(/[^\w]+/g, '-').slice(0, 60)}.pdf`, contentType: 'application/pdf', size: source.bytes.length, data: source.bytes, createdAt: now });
+      await store().putFile({ id: photoRef, name: `applicant/photo.${photoExt}`, contentType: photoKind === 'png' ? 'image/png' : 'image/jpeg', size: photo.bytes.length, data: photo.bytes, createdAt: now });
     } else throw new Error('Unexpected file source');
-    const submission: Submission = { id, createdAt: now, updatedAt: now, form: 'internship', status: 'new', name: full, email: data.email, summary: job.title, fields: [...answers, { key: 'resume', label: 'CV', value: ref }], notes: '', emailStatus: 'pending' };
+    const submission: Submission = { id, createdAt: now, updatedAt: now, form: 'internship', status: 'new', name: full, email: data.email, summary: job.title, fields: [...answers, { key: 'photo', label: 'Profile photo', value: photoRef }, { key: 'resume', label: 'CV', value: ref }], notes: '', emailStatus: 'pending' };
     await store().addSubmission(submission);
   } catch (error) {
     await store().deleteFiles(made).catch(() => undefined);
-    if (bucket) await r2.remove(bucket, [`applicants/${id}/resume.pdf`]).catch(() => undefined);
+    if (bucket) await r2.remove(bucket, [`applicants/${id}/resume.pdf`, `applicants/${id}/photo.jpg`, `applicants/${id}/photo.png`]).catch(() => undefined);
     console.error('Could not store internship application:', error instanceof Error ? error.message : error);
     return fail('We could not save your application. Please try again shortly.', 500);
   }
@@ -110,7 +131,7 @@ export async function handleInternship(request: Request, form: FormData, text: R
 
   const link = absoluteUrl(content, `/admin/submissions?form=internship&open=${id}`, new URL(request.url).origin);
   const subject = `${content.branding.siteName} — New internship application: ${full}`;
-  const sent = await sendEmail({ kind: 'internship', subject, text: `${submissionText(subject, answers, `${content.branding.siteName} careers page`)}\n\nCV and full details: ${link}`, replyTo: data.email, idempotencyKey: `mpiitech-${id}` });
+  const sent = await sendEmail({ kind: 'internship', subject, text: `${submissionText(subject, answers, `${content.branding.siteName} careers page`)}\n\nPhoto, CV and full details: ${link}`, replyTo: data.email, idempotencyKey: `mpiitech-${id}` });
   await store().updateSubmission(id, { emailStatus: sent.ok ? 'sent' : sent.reason }).catch(() => undefined);
   const confirm = content.messages.internshipConfirm;
   if (confirm.enabled && confirm.subject.trim()) {

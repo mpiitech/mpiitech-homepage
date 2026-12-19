@@ -4,6 +4,7 @@ import { COUNTRY_NAMES } from '@/lib/countries';
 import { BODY_MAX_BYTES, MIN_AGE, PENDING_KEY, SEXES, ageOn, formatSize, limitsFor, readDays, sniff } from '@/lib/careers';
 import { fillTemplate, jobIsOpen } from '@/lib/content';
 import { handleInternship } from '@/lib/internship-intake';
+import { CAPTCHA_FIELD, captchaProblem } from '@/lib/captcha';
 import { sendEmail } from '@/lib/email';
 import * as r2 from '@/lib/r2';
 import { r2Config } from '@/lib/r2';
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
     try { form = await request.formData(); } catch { return fail('We could not read your application. Please try again.', 400); }
 
     const text = Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === 'string'));
+    if (!text.website) { const problem = await captchaProblem(text[CAPTCHA_FIELD], request); if (problem) return fail(problem, 400); }
     if (text.kind === 'internship') return handleInternship(request, form, text); // students apply with a different form
     const parsed = fields.safeParse(text);
     if (!parsed.success) {

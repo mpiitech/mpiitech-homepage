@@ -58,6 +58,7 @@ textarea{min-height:96px;resize:vertical}
 .check input{width:16px;height:16px;min-height:16px;margin:2px 0 0;accent-color:var(--navy);flex-shrink:0}
 .form-status{padding:12px 14px;background:#eef5fa;border-left:3px solid var(--orange);border-radius:var(--r-sm);font-size:14px!important;margin-top:14px!important;color:var(--ink)}
 .trap{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+.captcha{margin:14px 0 4px;min-height:65px}
 .enquiry-form{background:white;padding:36px;border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow)}
 .enquiry-form h3{font-size:clamp(24px,2.4vw,30px);font-weight:800;letter-spacing:-.02em;margin-top:-4px}
 .enquiry-form>p{font-size:15px;max-width:770px;margin:14px 0 24px}

@@ -18,3 +18,7 @@
 - **The list never needs to grow.** New portal pages only ever exist on the portal, so there are no old links to them on this domain.
 - **Link to the portal through `portalPage()` in `lib/content.ts`**, which reads `NEXT_PUBLIC_PORTAL_URL` (default `https://portal.mpiitech.com`, set as `DEFAULT_PORTAL_URL` there), never a typed address. If the portal moves, one setting changes. "Apply now" goes to the portal's `/apply` form, not its front page, which is a sign-in screen.
 - **Never set a cookie on `.mpiitech.com`.** Each site keeps its sign-in to its own host, so signing out of one cannot affect the other.
+
+## Forms
+- **The job, internship, center hire and contact forms carry an "I am human" check (Cloudflare Turnstile).** `components/captcha.tsx` draws it and puts its answer in a hidden `captcha` field; `captchaProblem` in `lib/captcha.ts` checks it on the server. It is on only when **both** `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are set — one without the other is treated as off, so a half-added setting can never refuse every form. A token works once, so a refused send calls `resetCaptcha`. The one-box newsletter and programme forms keep the honeypot alone.
+- **An internship application needs a profile photo, like a job application**, checked by its first bytes on the server (`lib/internship-intake.ts`) and stored beside the CV; the portal brings it in with the rest.

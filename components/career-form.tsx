@@ -1,29 +1,12 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { BODY_MAX_BYTES, MIN_AGE, PHOTO_MAX_BYTES, SEXES, formatSize, limitsFor } from '@/lib/careers';
+import { BODY_MAX_BYTES, MIN_AGE, SEXES, formatSize, limitsFor } from '@/lib/careers';
 import { COUNTRY_NAMES, NIGERIA_STATES } from '@/lib/countries';
 import { AvailableDays } from './available-days';
 import { PhoneInput } from './phone-input';
-import { sendApplication, uploadDirect, type ApplyResult } from './career-upload';
-
-/** Shrinks a photo to a web-sized JPEG, so a phone camera picture (often 4 to 8 MB) fits the upload limit. */
-async function preparePhoto(file: File): Promise<File> {
-  if (!/^image\/(jpeg|png)$/.test(file.type)) throw new Error('Please choose a JPG or PNG photo.');
-  let bitmap: ImageBitmap;
-  try { bitmap = await createImageBitmap(file); } catch { throw new Error('That photo could not be read. Please choose another JPG or PNG.'); }
-  const scale = Math.min(1, 900 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Your browser could not process the photo. Please try another browser.');
-  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  for (const quality of [0.86, 0.78, 0.7, 0.6, 0.5]) {
-    const blob = await new Promise<Blob | null>(done => canvas.toBlob(done, 'image/jpeg', quality));
-    if (blob && blob.size <= PHOTO_MAX_BYTES * 0.9) return new File([blob], 'photo.jpg', { type: 'image/jpeg' });
-  }
-  throw new Error('That photo is too detailed to send. Please choose a simpler one.');
-}
+import { preparePhoto, sendApplication, uploadDirect, type ApplyResult } from './career-upload';
+import { Captcha, resetCaptcha } from './captcha';
 
 export default function CareerForm({ roles, role, direct }: { roles: string[]; role: string; direct: boolean }) {
   const limits = limitsFor(direct);
@@ -73,7 +56,7 @@ export default function CareerForm({ roles, role, direct }: { roles: string[]; r
         body.set('photoKey', await keyFor('photo', photo.file, 'photo')); body.set('resumeKey', await keyFor('resume', resume, 'résumé')); setStatus('');
       } else { body.set('photo', photo.file, 'photo.jpg'); body.set('resume', resume, 'resume.pdf'); }
       setDone(await sendApplication(body)); window.scrollTo({ top: (document.getElementById('apply')?.offsetTop ?? 0) - 40, behavior: 'smooth' }); }
-    catch (error) { setStatus(error instanceof Error ? error.message : 'Unable to send your application. Please try again.'); }
+    catch (error) { resetCaptcha(document.querySelector('form.career-form')); setStatus(error instanceof Error ? error.message : 'Unable to send your application. Please try again.'); }
     finally { setBusy(false); }
   }
 
@@ -124,6 +107,7 @@ export default function CareerForm({ roles, role, direct }: { roles: string[]; r
     </div>{fileError && <p className="form-status" role="alert">{fileError}</p>}</fieldset>
     <label className="check consent"><input type="checkbox" name="consent" value="yes" required/><span>I confirm the information I’ve given is accurate, and I agree to MPIITECH using my details, photo and résumé to consider my application.</span></label>
     <div className="trap" aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off"/></label></div>
+    <Captcha/>
     <button type="submit" disabled={busy}>{busy ? 'Sending your application…' : 'Submit application'}</button>
     {status && <p role="alert" className="form-status">{status}</p>}
   </form>;

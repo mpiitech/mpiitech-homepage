@@ -8,6 +8,7 @@ import { getContent } from '@/lib/site';
 import { store, storageKind, type Submission, type SubmissionField } from '@/lib/store';
 import { tellPortalLater } from '@/lib/portal-sync';
 import { alreadySubscribed } from '@/lib/subscribers';
+import { CAPTCHA_FIELD, captchaProblem } from '@/lib/captcha';
 
 export const runtime = 'nodejs';
 
@@ -38,6 +39,8 @@ export async function POST(request: Request) {
     if (!parsed.success) return fail('Please complete the required fields with valid details and agree to the consent notice.', 400);
     const data = parsed.data;
     if (data.website) return NextResponse.json({ success: true }); // Honeypot: nothing stored or sent.
+    // The enquiry and contact forms carry the "I am human" check; the one-box newsletter and programme forms keep the honeypot alone.
+    if (data.kind === 'enquiry' || data.kind === 'contact') { const problem = await captchaProblem(body[CAPTCHA_FIELD], request); if (problem) return fail(problem, 400); }
 
     const content = await getContent();
     let subject: string, fields: SubmissionField[], name = '', summary = '', recipients: string[] = [];

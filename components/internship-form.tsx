@@ -1,9 +1,10 @@
 'use client';
 import Link from 'next/link';
-import { useRef, useState, type FormEvent } from 'react';
-import { formatSize, limitsFor } from '@/lib/careers';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { BODY_MAX_BYTES, formatSize, limitsFor } from '@/lib/careers';
 import { AVAILABILITY, CONSENTS, FACILITATING, GENDERS, LEVELS, OTHER_SKILL, SKILLS, YES_NO } from '@/lib/internship';
-import { sendApplication, uploadDirect, type ApplyResult } from './career-upload';
+import { preparePhoto, sendApplication, uploadDirect, type ApplyResult } from './career-upload';
+import { Captcha, resetCaptcha } from './captcha';
 import { AvailableDays } from './available-days';
 import { PhoneInput } from './phone-input';
 
@@ -12,6 +13,7 @@ export default function InternshipForm({ role, direct }: { role: string; direct:
   const year = new Date().getFullYear();
   const [skills, setSkills] = useState<string[]>([]);
   const [days, setDays] = useState<string[]>([]);
+  const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null);
   const [resume, setResume] = useState<File | null>(null);
   const [fileError, setFileError] = useState('');
   const [status, setStatus] = useState('');
@@ -19,6 +21,14 @@ export default function InternshipForm({ role, direct }: { role: string; direct:
   const [done, setDone] = useState<ApplyResult | null>(null);
   const attempt = useRef(''); // one id per application, so a retried send is never counted twice
   const uploaded = useRef(new Map<File, string>());
+  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
+
+  async function pickPhoto(file: File | undefined) {
+    setFileError('');
+    if (!file) return setPhoto(null);
+    try { const ready = await preparePhoto(file); setPhoto({ file: ready, url: URL.createObjectURL(ready) }); }
+    catch (error) { setPhoto(null); setFileError(error instanceof Error ? error.message : 'Please choose another photo.'); }
+  }
 
   function pickResume(file: File | undefined) {
     setFileError('');
@@ -33,7 +43,9 @@ export default function InternshipForm({ role, direct }: { role: string; direct:
     event.preventDefault();
     if (!skills.length) return setStatus('Please choose at least one area you have skills or experience in.');
     if (!days.length) return setStatus('Please choose at least one day you are available.');
+    if (!photo) return setStatus('Please attach a profile photo.');
     if (!resume) return setStatus('Please attach your CV as a PDF.');
+    if (!direct && photo.file.size + resume.size > BODY_MAX_BYTES - 100_000) return setStatus('Your files are too large to send together. Please use a smaller CV.');
     const body = new FormData(event.currentTarget);
     body.delete('skills'); skills.forEach(s => body.append('skills', s));
     body.set('role', role); body.set('kind', 'internship'); body.set('consent', 'yes');
@@ -41,13 +53,15 @@ export default function InternshipForm({ role, direct }: { role: string; direct:
     setBusy(true); setStatus('');
     try {
       if (direct) {
-        let key = uploaded.current.get(resume);
-        if (!key) { setStatus('Uploading your CV…'); key = await uploadDirect('resume', resume); uploaded.current.set(resume, key); setStatus(''); }
-        body.set('resumeKey', key);
-      } else body.set('resume', resume, 'resume.pdf');
+        const keyFor = async (kind: 'photo' | 'resume', file: File, label: string) => {
+          const known = uploaded.current.get(file); if (known) return known;
+          setStatus(`Uploading your ${label}…`); const key = await uploadDirect(kind, file); uploaded.current.set(file, key); return key;
+        };
+        body.set('photoKey', await keyFor('photo', photo.file, 'photo')); body.set('resumeKey', await keyFor('resume', resume, 'CV')); setStatus('');
+      } else { body.set('photo', photo.file, 'photo.jpg'); body.set('resume', resume, 'resume.pdf'); }
       setDone(await sendApplication(body));
       window.scrollTo({ top: (document.getElementById('apply')?.offsetTop ?? 0) - 40, behavior: 'smooth' });
-    } catch (error) { setStatus(error instanceof Error ? error.message : 'Unable to send your application. Please try again.'); }
+    } catch (error) { resetCaptcha(document.querySelector('form.career-form')); setStatus(error instanceof Error ? error.message : 'Unable to send your application. Please try again.'); }
     finally { setBusy(false); }
   }
 
@@ -94,6 +108,13 @@ export default function InternshipForm({ role, direct }: { role: string; direct:
       <div className="field-wrap full"><label className="field" htmlFor="i-from">Where will you be commuting from? (area and town)</label><input id="i-from" name="commuting" maxLength={150}/></div>
     </div></fieldset>
     <fieldset><legend>5. Documents</legend><div className="form-grid">
+      <div className="field-wrap"><span className="field" id="i-photo-label">Profile photo{req}</span>
+        <label className="file-drop" htmlFor="i-photo">
+          {/* eslint-disable-next-line @next/next/no-img-element -- local preview of the chosen photo */}
+          {photo ? <img src={photo.url} alt="Your chosen profile photo" className="file-thumb"/> : <span className="file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V5m0 0-4 4m4-4 4 4M5 19h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg></span>}
+          <span><b>{photo ? 'Change photo' : 'Choose a photo'}</b><small>A clear picture of your face. JPG or PNG; large photos are shrunk for you.</small></span>
+        </label>
+        <input id="i-photo" className="file-input" type="file" accept="image/jpeg,image/png" aria-labelledby="i-photo-label" onChange={e => { void pickPhoto(e.target.files?.[0]); }}/></div>
       <div className="field-wrap"><span className="field" id="i-cv-label">Your updated CV (PDF){req}</span>
         <label className="file-drop" htmlFor="i-cv">
           <span className="file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
@@ -106,6 +127,7 @@ export default function InternshipForm({ role, direct }: { role: string; direct:
       <div className="consents">{(Object.entries(CONSENTS) as [string, string][]).map(([name, text]) => <label key={name} className="check consent"><input type="checkbox" name={name} value="yes" required/><span>{text}</span></label>)}</div>
     </fieldset>
     <div className="trap" aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off"/></label></div>
+    <Captcha/>
     <button type="submit" disabled={busy}>{busy ? 'Sending your application…' : 'Submit application'}</button>
     {status && <p role="alert" className="form-status">{status}</p>}
   </form>;

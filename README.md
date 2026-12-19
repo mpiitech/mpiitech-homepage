@@ -32,6 +32,7 @@ Open http://localhost:3000 for the website and http://localhost:3000/admin for t
 | `CONTACT_TO_EMAIL` | Inbox(es) that receive submissions, comma-separated. Can be set in the dashboard. |
 | `NEXT_PUBLIC_PORTAL_URL` | Optional. The portal's address; defaults to `https://portal.mpiitech.com`. |
 | `PORTAL_SYNC_SECRET` | Optional. Shared with the portal (its `WEBSITE_SYNC_SECRET`). Job and internship applications are then also sent to the portal's Recruitment page, center hire enquiries and contact messages to its Website enquiries page, and the portal can read the programme interest list. |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` | Optional, set both together. Cloudflare Turnstile's two keys: the job, internship, center hire and contact forms then show an "I am human" check and the server verifies it. Without them the forms work as before, with the hidden honeypot field alone. The site key is read at build time, so redeploy after adding it. |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Optional. Cloudflare R2 storage for job applicants' photos and résumés (résumés up to 10 MB, uploaded straight from the browser). Without them files go in the database, with a 3 MB résumé limit. |
 
 On Vercel without a database the public site still works with the default content, but the dashboard cannot save changes and submissions are only emailed.

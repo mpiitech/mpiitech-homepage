@@ -239,6 +239,7 @@ const post = (payload, origin = 'http://localhost:3000') => POST(new Request('ht
     const { availableDays = ['Friday', 'Saturday', 'Sunday'], ...rest } = f;
     for (const [k, v] of Object.entries(rest)) fd.set(k, v); for (const k of skills) fd.append('skills', k); for (const day of availableDays) fd.append('availableDays', day);
     fd.set('resume', new File([files.resume ?? pdf], 'cv.pdf', { type: 'application/pdf' }));
+    if (files.photo !== null) fd.set('photo', new File([files.photo ?? jpeg], 'me.jpg', { type: 'image/jpeg' }));
     return new Request('http://localhost:3000/api/careers/apply', { method: 'POST', headers: { origin: 'http://localhost:3000' }, body: fd });
   };
   const jobsNow = (await store().listSubmissions({ form: 'career' })).total; const internBefore = sent.length; const iReq = internApp(); const iId = (await iReq.clone().formData()).get('submissionId');
@@ -246,6 +247,7 @@ const post = (payload, origin = 'http://localhost:3000') => POST(new Request('ht
   const iSub = await store().getSubmission(iId);
   assert.equal(iSub.form, 'internship'); assert.equal(iSub.summary, 'Paid Internship Programme'); assert.equal(iSub.name, 'Kemi Bello'); assert.ok(iSub.fields.find(f => f.key === 'skills').value.includes('UI/UX Design; Data Analysis'));
   assert.equal((await store().getFile(iSub.fields.find(f => f.key === 'resume').value)).contentType, 'application/pdf');
+  assert.equal((await store().getFile(iSub.fields.find(f => f.key === 'photo').value)).contentType, 'image/jpeg'); // the photo is kept beside the CV
   assert.equal(sent.length, internBefore + 2); assert.ok(sent[internBefore].message.text.includes('form=internship')); assert.equal(sent[internBefore + 1].message.subject, 'We received your internship application');
   assert.equal((await store().listSubmissions({ form: 'career' })).total, jobsNow); // never lands in the job inbox
   const dupI = await apply(internApp({ email: 'KEMI@example.com' })); assert.equal((await dupI.json()).duplicate, true); assert.equal(sent.length, internBefore + 2);
@@ -258,6 +260,8 @@ const post = (payload, origin = 'http://localhost:3000') => POST(new Request('ht
   assert.equal((await apply(internApp({ email: 'b4@example.com', gradYear: '2001' }))).status, 400);
   assert.equal((await apply(internApp({ email: 'b5@example.com' }, ['Not a real skill']))).status, 400);
   assert.equal((await apply(internApp({ email: 'b6@example.com' }, undefined, { resume: jpeg }))).status, 415);
+  assert.equal((await apply(internApp({ email: 'b9@example.com' }, undefined, { photo: null }))).status, 400); // the photo is required
+  assert.equal((await apply(internApp({ email: 'b9@example.com' }, undefined, { photo: pdf }))).status, 415); // and must be a picture
   assert.equal((await apply(internApp({ email: 'b7@example.com', role: 'Computer Instructor' }))).status, 409); // a job isn't an internship
   assert.equal((await apply(internApp({ email: 'b8@example.com', website: 'spam' }))).status, 200);
   assert.equal((await store().listSubmissions({ form: 'internship' })).total, 1);
@@ -308,9 +312,9 @@ const post = (payload, origin = 'http://localhost:3000') => POST(new Request('ht
   assert.equal((await store().listSubmissions({ form: 'career' })).total, 2);
   await r2.remove(c, [`applicants/${appId}/photo.jpg`, `applicants/${appId}/resume.pdf`]); assert.ok(!bucket.has(`applicants/${appId}/photo.jpg`));
   await store().setDoc('careers', open2099);
-  const cvKey = await browserUpload('resume', bigPdf, 'application/pdf'); const iFd = await internApp({ email: 'r2intern@example.com' }).formData(); iFd.delete('resume'); iFd.set('resumeKey', cvKey);
+  const cvKey = await browserUpload('resume', bigPdf, 'application/pdf'); const iFd = await internApp({ email: 'r2intern@example.com' }).formData(); iFd.delete('resume'); iFd.set('resumeKey', cvKey); iFd.delete('photo'); iFd.set('photoKey', await browserUpload('photo', jpeg, 'image/jpeg'));
   const r2Intern = await apply(new Request('http://localhost:3000/api/careers/apply', { method: 'POST', headers: { origin: 'http://localhost:3000' }, body: iFd })); assert.equal(r2Intern.status, 200);
-  const r2Sub = (await store().listSubmissions({ form: 'internship', q: 'r2intern@' })).items[0]; assert.equal(r2Sub.fields.find(f => f.key === 'resume').value, `applicants/${r2Sub.id}/resume.pdf`); assert.ok(bucket.has(`applicants/${r2Sub.id}/resume.pdf`) && !bucket.has(cvKey));
+  const r2Sub = (await store().listSubmissions({ form: 'internship', q: 'r2intern@' })).items[0]; assert.equal(r2Sub.fields.find(f => f.key === 'resume').value, `applicants/${r2Sub.id}/resume.pdf`); assert.ok(bucket.has(`applicants/${r2Sub.id}/resume.pdf`) && !bucket.has(cvKey)); assert.equal(r2Sub.fields.find(f => f.key === 'photo').value, `applicants/${r2Sub.id}/photo.jpg`);
   await store().setDoc('careers', DC.careers);
   global.fetch = realFetch; for (const k of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET']) delete process.env[k];
 
@@ -354,6 +358,20 @@ const post = (payload, origin = 'http://localhost:3000') => POST(new Request('ht
   assert.ok(asked.every(u => u.startsWith('https://www.modakeke.org/'))); // only ever the old site
   global.fetch = realFetch2;
 
+  // The "I am human" check: off unless both keys are set; then a missing or failed token is refused, a passing one goes through.
+  process.env.TURNSTILE_SECRET_KEY = 'secret-test';
+  assert.equal((await post({ ...contact(), submissionId: uuid(), email: 'cap0@example.com' })).status, 200); // one key alone: still off
+  process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = 'site-test';
+  const realFetch3 = global.fetch; const verified = [];
+  global.fetch = async (url, init) => { if (String(url).includes('turnstile/v0/siteverify')) { const token = new URLSearchParams(init.body).get('response'); verified.push(token); return new Response(JSON.stringify({ success: token === 'good' })); } return realFetch3(url, init); };
+  assert.equal((await post({ ...contact(), submissionId: uuid(), email: 'cap1@example.com' })).status, 400); // no token
+  assert.equal((await post({ ...contact(), submissionId: uuid(), email: 'cap2@example.com', captcha: 'bad' })).status, 400);
+  assert.equal((await post({ ...contact(), submissionId: uuid(), email: 'cap3@example.com', captcha: 'good' })).status, 200);
+  assert.equal((await post({ ...base(), kind: 'newsletter', submissionId: uuid(), email: 'cap4@example.com' })).status, 200); // the one-box forms keep the honeypot alone
+  assert.equal((await apply(internApp({ email: 'cap5@example.com' }))).status, 400); // applications carry it too
+  assert.deepEqual(verified, ['bad', 'good']);
+  global.fetch = realFetch3; delete process.env.TURNSTILE_SECRET_KEY; delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+
   fs.rmSync(dataDir, { recursive: true, force: true });
-  process.stdout.write('PASS: validation, consent, dates, options, origin, missing config, storage fallback, four form types, recipients, per-form routing, hidden fields, auto-reply, subscriber confirmations, duplicate sign-ups, job applications, direct R2 uploads, paid internship, old application import, active programmes, reply-to, zero computers, idempotency, retries, honeypot, provider failure, delivery log and subscriber notices. No emails sent.\n');
+  process.stdout.write('PASS: captcha, validation, consent, dates, options, origin, missing config, storage fallback, four form types, recipients, per-form routing, hidden fields, auto-reply, subscriber confirmations, duplicate sign-ups, job applications, direct R2 uploads, paid internship, old application import, active programmes, reply-to, zero computers, idempotency, retries, honeypot, provider failure, delivery log and subscriber notices. No emails sent.\n');
 })().catch(error => { fs.rmSync(dataDir, { recursive: true, force: true }); process.stderr.write(String(error.stack || error) + '\n'); process.exitCode = 1; });

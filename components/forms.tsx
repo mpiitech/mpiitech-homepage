@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import { slugify, visibleFields, type FormDef, type FormField } from '@/lib/content';
 import { PhoneInput } from './phone-input';
+import { Captcha, resetCaptcha } from './captcha';
 
 async function post(payload: Record<string, unknown>) {
   const response = await fetch('/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...payload, submissionId: crypto.randomUUID() }) });
@@ -46,8 +47,8 @@ export function DynamicForm({ def, initial }: { def: FormDef; initial?: Record<s
     setBusy(true); setStatus('');
     try {
       await post({ ...Object.fromEntries(new FormData(form)), kind: def.id });
-      setStatus(def.successMessage); form.reset();
-    } catch (error) { setStatus(error instanceof Error ? error.message : 'Unable to submit. Please try again.'); }
+      setStatus(def.successMessage); form.reset(); resetCaptcha(form);
+    } catch (error) { resetCaptcha(form); setStatus(error instanceof Error ? error.message : 'Unable to submit. Please try again.'); }
     finally { setBusy(false); }
   }
   const shown = new Set(visibleFields(def).map(f => f.id));
@@ -63,6 +64,7 @@ export function DynamicForm({ def, initial }: { def: FormDef; initial?: Record<s
     })}
     <label className="check consent"><input type="checkbox" name="consent" value="yes" required/><span>{def.consentText}</span></label>
     <div className="trap" aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off"/></label></div>
+    <Captcha/>
     <button type="submit" disabled={busy}>{busy ? 'Submitting…' : def.submitLabel}</button>
     {status && <p role="status" className="form-status">{status}</p>}
   </form>;

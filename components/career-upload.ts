@@ -1,4 +1,24 @@
 // Browser-side helpers shared by the job and internship application forms.
+import { PHOTO_MAX_BYTES } from '@/lib/careers';
+
+/** Shrinks a photo to a web-sized JPEG, so a phone camera picture (often 4 to 8 MB) fits the upload limit. */
+export async function preparePhoto(file: File): Promise<File> {
+  if (!/^image\/(jpeg|png)$/.test(file.type)) throw new Error('Please choose a JPG or PNG photo.');
+  let bitmap: ImageBitmap;
+  try { bitmap = await createImageBitmap(file); } catch { throw new Error('That photo could not be read. Please choose another JPG or PNG.'); }
+  const scale = Math.min(1, 900 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Your browser could not process the photo. Please try another browser.');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  for (const quality of [0.86, 0.78, 0.7, 0.6, 0.5]) {
+    const blob = await new Promise<Blob | null>(done => canvas.toBlob(done, 'image/jpeg', quality));
+    if (blob && blob.size <= PHOTO_MAX_BYTES * 0.9) return new File([blob], 'photo.jpg', { type: 'image/jpeg' });
+  }
+  throw new Error('That photo is too detailed to send. Please choose a simpler one.');
+}
+
 export type ApplyResult = { duplicate: boolean };
 
 /** Sends the finished application (text fields, plus files unless they were uploaded straight to R2). */
